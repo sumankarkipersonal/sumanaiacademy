@@ -57,7 +57,7 @@ def test_phase2_database_upgrades_in_place(tmp_path):
     conn.close()
     app = create_app(TestConfig, DATABASE=str(path))
     with app.app_context():
-        assert db.init_db() == ["0003_phase3"]
+        assert db.init_db() == ["0003_phase3", "0004_phase4"]
         post = db.query("SELECT * FROM blog_posts WHERE id = 7", one=True)
         assert (post["slug"], post["status"], post["is_featured"]) == ("hello", "published", 0)
         db.execute("UPDATE blog_posts SET status = 'pending' WHERE id = 7")  # new status allowed
@@ -111,7 +111,7 @@ def test_student_blog_review_flow(client, app):
     assert "Featured" in client.get("/blog/").get_data(as_text=True)
     assert "My first project" in client.get("/blog/?by=students").get_data(as_text=True)
     assert "My first project" in client.get("/").get_data(as_text=True)
-    kinds = [r["title"] for r in _q(app, "SELECT title FROM notifications WHERE user_id = ? ORDER BY id", (uid,))]
+    kinds = [r["title"] for r in _q(app, "SELECT title FROM notifications WHERE user_id = ? AND kind = 'blog_review' ORDER BY id", (uid,))]
     assert kinds == ["Changes requested: My first project", "Your post is live: My first project"]
 
     # Published posts are locked for the student.
@@ -474,7 +474,7 @@ def test_reschedule_and_recording_notify_in_app(client, app, cohort_id):
     day = s["starts_at"][:10]
     client.post(f"/admin/sessions/{s['id']}", {"title": s["title"], "agenda": "", "starts_at": f"{day}T10:00",
                                                "ends_at": f"{day}T12:00", "zoom_url": "", "recording_url": "https://vimeo.com/123456789"})
-    titles = [r["title"] for r in _q(app, "SELECT title FROM notifications WHERE user_id = ? ORDER BY id", (uid,))]
+    titles = [r["title"] for r in _q(app, "SELECT title FROM notifications WHERE user_id = ? AND kind = 'schedule' ORDER BY id", (uid,))]
     assert titles == [f"Schedule change: {s['title']}", f"Recording available: {s['title']}"]
     assert _q(app, "SELECT COUNT(*) n FROM outbox WHERE to_email = 'stu@example.com'", one=True)["n"] == 0  # email not ticked
 

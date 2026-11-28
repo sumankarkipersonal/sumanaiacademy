@@ -19,6 +19,20 @@ def get_db() -> sqlite3.Connection:
         conn = sqlite3.connect(path, detect_types=sqlite3.PARSE_DECLTYPES, isolation_level=None)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
+        # Concurrency & speed (Phase 4): WAL lets readers proceed while one request writes;
+        # busy_timeout makes concurrent writers (several gunicorn workers, cron) wait
+        # instead of failing with "database is locked"; NORMAL sync is safe under WAL.
+        conn.execute("PRAGMA busy_timeout = 5000")
+        if path != ":memory:":
+            conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA synchronous = NORMAL")
+        conn.execute("PRAGMA temp_store = MEMORY")
+        if current_app.config.get("COUNT_QUERIES"):
+            g.query_count = 0
+
+            def _count(_sql):
+                g.query_count += 1
+            conn.set_trace_callback(_count)
         g.db = conn
     return g.db
 

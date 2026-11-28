@@ -1,15 +1,18 @@
 """SumanAI Academy — Flask application factory."""
+import hashlib
 import logging
 from datetime import date, datetime
+from functools import lru_cache
+from pathlib import Path
 
 import click
 from dotenv import load_dotenv
-from flask import Flask, g, render_template
+from flask import Flask, g, render_template, request
 from markupsafe import Markup, escape
 from werkzeug.security import generate_password_hash
 
-from . import (admin, admin_community, admin_lms, analytics, auth, blog, certificates, community, db, forum, jobs, learn,
-               notifications, payments, public, security, student)
+from . import (admin, admin_community, admin_lms, affiliates, analytics, auth, blog, certificates, community, db, forum,
+               gamification, jobs, learn, marketing, notifications, payments, public, pwa, security, student, tracking)
 from .config import Config
 from .lms import render_inline_markdown, render_markdown
 from .seed import seed_demo_course  # noqa: F401  (re-exported for CLI/tests)
@@ -32,9 +35,11 @@ def create_app(config_object=None, **overrides) -> Flask:
     app.after_request(security.set_security_headers)
 
     for bp in (public.bp, auth.bp, student.bp, admin.bp, admin_lms.bp, payments.bp, learn.bp, blog.bp,
-               forum.bp, community.bp, notifications.bp, certificates.bp, analytics.bp, admin_community.bp):
+               forum.bp, community.bp, notifications.bp, certificates.bp, analytics.bp, admin_community.bp,
+               tracking.bp, gamification.bp, affiliates.bp, marketing.bp, pwa.bp):
         app.register_blueprint(bp)
     app.context_processor(notifications.inject_globals)
+    _register_caching(app)
 
     _register_template_helpers(app)
     _register_error_handlers(app)
@@ -84,6 +89,39 @@ def _register_template_helpers(app: Flask) -> None:
     def paragraphs(value: str) -> Markup:
         parts = [p.strip() for p in (value or "").split("\n\n") if p.strip()]
         return Markup("".join(f"<p>{escape(p)}</p>" for p in parts))
+
+
+PRIVATE_FILE_ENDPOINTS = {"student.download_material", "learn.my_submission", "admin_lms.submission_download",
+                          "analytics.transactions_csv"}
+
+
+def _register_caching(app: Flask) -> None:
+    """HTTP caching (Phase 4): fingerprinted static URLs cached for a year; private files
+    and signed-in pages never stored by shared caches."""
+    static_dir = Path(app.static_folder)
+
+    @lru_cache(maxsize=256)
+    def _version(filename: str, mtime_ns: int) -> str:
+        return hashlib.sha1((static_dir / filename).read_bytes()).hexdigest()[:10]
+
+    @app.url_defaults
+    def static_fingerprint(endpoint, values):
+        if endpoint == "static" and "filename" in values and "v" not in values:
+            path = static_dir / values["filename"]
+            if path.is_file():
+                values["v"] = _version(values["filename"], path.stat().st_mtime_ns)
+
+    @app.after_request
+    def cache_headers(response):
+        if request.endpoint == "static":
+            if request.args.get("v"):
+                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif request.endpoint in PRIVATE_FILE_ENDPOINTS:
+            response.headers["Cache-Control"] = "private, no-store"
+        elif getattr(g, "user", None) and "Cache-Control" not in response.headers:
+            response.headers["Cache-Control"] = "private, no-cache"
+            response.vary.add("Cookie")
+        return response
 
 
 def _register_error_handlers(app: Flask) -> None:

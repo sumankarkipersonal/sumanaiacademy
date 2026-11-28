@@ -16,13 +16,16 @@
       <select id="timezone" name="timezone">
         {% for tz in timezones %}<option {{ 'selected' if tz == g.user.timezone }}>{{ tz }}</option>{% endfor %}
       </select></div>
+    <label class="option"><input type="checkbox" name="marketing_opt_in" value="1" {{ 'checked' if g.user.marketing_opt_in }}>
+      <span>Email me about new courses, cohorts and free resources</span></label>
     <button class="btn" type="submit">Save changes</button>
   </form>
   <p class="small"><a href="{{ url_for('auth.forgot_password') }}">Change password</a> (we'll email you a secure link)</p>
   <div class="card">
     <h3 style="margin-top:0">Learning history</h3>
     <p class="small">Courses, quiz and assignment performance, and your certificates: <a href="{{ url_for('analytics.my_progress') }}">My progress →</a></p>
-    <p class="small" style="margin-bottom:0"><a href="{{ url_for('myblog.index') }}">My blog posts</a> · <a href="{{ url_for('notifications.index') }}">Notifications</a></p>
+    <p class="small" style="margin-bottom:0"><a href="{{ url_for('myblog.index') }}">My blog posts</a> · <a href="{{ url_for('gamification.index') }}">Achievements</a> ·
+      <a href="{{ url_for('notifications.index') }}">Notifications</a> · <a href="{{ url_for('affiliates.dashboard') }}">Affiliate programme</a></p>
   </div>
 </div>
 {% endblock %}

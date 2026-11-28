@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block title %}Affiliate programme · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="narrow stack" style="width: min(680px, 92vw)">
+  <h1>Become an affiliate</h1>
+  <p class="lead muted">Love learning with SumanAI Academy? Share your personal link and earn
+    <strong>{{ config.AFFILIATE_DEFAULT_PERCENT }}%</strong> of every course or cohort someone buys through it.</p>
+  <div class="card">
+    <ul class="checklist" style="margin:0">
+      <li>Credit for purchases within {{ config.AFFILIATE_COOKIE_DAYS }} days of a click (when the visitor allows the referral cookie)</li>
+      <li>Commission is confirmed after the {{ config.AFFILIATE_HOLD_DAYS }}-day refund window and paid out regularly</li>
+      <li>A dashboard with your clicks, sales and earnings</li>
+    </ul>
+  </div>
+  <form class="form card" method="post" novalidate>{{ csrf() }}
+    {{ field("code", "Your referral code (appears in your link)", form, errors, attrs='maxlength="24"') }}
+    {{ field("website", "Website or social profile (optional)", form, errors, required=false, attrs='placeholder="https://…"') }}
+    {{ field("pitch", "How will you share SumanAI Academy?", form, errors, type="textarea", attrs='maxlength="2000"') }}
+    {{ field("payout_details", "Payout details (e.g. PayPal email; only the admin sees this)", form, errors, required=false) }}
+    <label class="option"><input type="checkbox" name="agree" value="1" {{ 'checked' if form.get('agree') }}>
+      <span>I'll promote honestly: no spam, no paid ads on the "SumanAI" name, and I'll disclose that I earn a commission.</span></label>
+    {% if errors.agree %}<div class="field-error">{{ errors.agree }}</div>{% endif %}
+    <div><button class="btn">Apply</button></div>
+  </form>
+</div>
+{% endblock %}

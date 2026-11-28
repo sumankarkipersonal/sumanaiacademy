@@ -5,6 +5,7 @@ server. `deliver_pending` (run by `flask run-jobs`, e.g. every 5 minutes from cr
 sends queued mail over SMTP, retrying failures up to MAX_ATTEMPTS times. Without
 MAIL_SERVER configured, messages stay in the admin Email log.
 """
+import json
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -16,11 +17,12 @@ from .db import execute, query
 from .timeutil import utcnow_iso
 
 MAX_ATTEMPTS = 5
+ALLOWED_HEADERS = {"List-Unsubscribe", "List-Unsubscribe-Post"}
 
 
-def send_email(to_email: str, subject: str, body: str) -> None:
-    execute("INSERT INTO outbox (to_email, subject, body, created_at) VALUES (?, ?, ?, ?)",
-            (to_email, subject, body, utcnow_iso()))
+def send_email(to_email: str, subject: str, body: str, headers: dict | None = None) -> None:
+    execute("INSERT INTO outbox (to_email, subject, body, headers, created_at) VALUES (?, ?, ?, ?, ?)",
+            (to_email, subject, body, json.dumps(headers) if headers else "", utcnow_iso()))
     current_app.logger.info("Email queued to %s: %s", to_email, subject)
 
 
@@ -59,6 +61,9 @@ def deliver_pending(limit: int = 200, connection_factory=None) -> tuple[int, int
             msg["To"] = r["to_email"]
             msg["Subject"] = r["subject"]
             msg["Message-ID"] = make_msgid(domain="sumanai.academy")
+            for name, value in (json.loads(r["headers"]) if r["headers"] else {}).items():
+                if name in ALLOWED_HEADERS:
+                    msg[name] = value
             msg.set_content(r["body"])
             try:
                 conn.send_message(msg)

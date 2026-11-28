@@ -4,6 +4,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from .db import execute, query
 from .mailer import send_email
+from .marketing import emit_event, subscribe
+from .tracking import current_utm
 from .security import (EMAIL_RE, login_user, logout_user, make_reset_token, password_problems,
                        safe_next_url, verify_reset_token)
 from .timeutil import COMMON_TIMEZONES, is_valid_timezone, utcnow_iso
@@ -42,10 +44,18 @@ def register():
             tz = current_app.config["DEFAULT_TIMEZONE"]
 
         if not errors:
+            source, medium, campaign = current_utm()
+            opt_in = 1 if form.get("marketing_opt_in") else 0
             uid = execute(
-                "INSERT INTO users (first_name, last_name, email, password_hash, timezone, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                (first, last, email, generate_password_hash(password), tz, utcnow_iso()),
+                "INSERT INTO users (first_name, last_name, email, password_hash, timezone, utm_source, utm_medium, utm_campaign, "
+                "marketing_opt_in, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (first, last, email, generate_password_hash(password), tz, source, medium, campaign, opt_in, utcnow_iso()),
             )
+            if opt_in:
+                subscribe(email, first, uid, "registration")
+            emit_event("user.registered", {"email": email, "first_name": first, "last_name": last, "timezone": tz,
+                                           "marketing_opt_in": bool(opt_in), "utm_source": source,
+                                           "utm_medium": medium, "utm_campaign": campaign})
             user = query("SELECT * FROM users WHERE id = ?", (uid,), one=True)
             login_user(user)
             send_email(email, f"Welcome to {current_app.config['SITE_NAME']}",

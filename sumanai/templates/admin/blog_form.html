@@ -32,7 +32,7 @@
         <button class="btn btn-ghost btn-sm" name="decision" value="unpublish">Unpublish</button></form>{% endif %}
     </div>
   {% endif %}
-  <div class="grid-2" style="grid-template-columns: 1fr 1fr">
+  <div class="grid-2 even">
     <form class="form card" method="post" novalidate>{{ csrf() }}
       {{ field("title", "Title", form, errors) }}
       <div class="row">

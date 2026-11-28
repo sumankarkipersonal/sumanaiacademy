@@ -21,7 +21,9 @@
       <button class="btn btn-ghost {{ 'btn-outline' if preset == 'custom' }}">Custom range</button>
     </form>
   </div>
-  <p class="small muted" style="margin:0">Showing {{ start.strftime('%d %b %Y') }} – {{ end.strftime('%d %b %Y') }} (UTC dates).</p>
+  <p class="small muted" style="margin:0">Showing {{ start.strftime('%d %b %Y') }} – {{ end.strftime('%d %b %Y') }} (UTC dates).
+    Figures {{ 'just updated' if cache_age < 2 else 'from ' ~ cache_age ~ 's ago' }} ·
+    <a href="{{ request.full_path }}{{ '&' if '?' in request.full_path else '?' }}fresh=1">Refresh now</a></p>
 
   <h2>Sales</h2>
   <div class="stats">
@@ -37,7 +39,7 @@
   </div>
   {{ bar_chart(revenue_series, "Revenue", money=true) }}
 
-  <div class="grid-2" style="grid-template-columns: 1fr 1fr">
+  <div class="grid-2 even">
     <section><h3>Revenue by course</h3>
       <div class="table-wrap"><table><thead><tr><th>Course</th><th>Orders</th><th>Revenue</th></tr></thead><tbody>
         {% for r in by_course %}<tr><td>{{ r.title }}<br><span class="small muted">{{ 'Self-paced' if r.course_type == 'self_paced' else 'Cohort' }}</span></td><td>{{ r.n }}</td><td>{{ r.revenue|cash }}</td></tr>
@@ -48,6 +50,18 @@
         {% else %}<tr><td colspan="3" class="muted">No cohort sales in this period.</td></tr>{% endfor %}</tbody></table></div></section>
   </div>
 
+  <div class="grid-2 even">
+    <section><h3>Revenue by source</h3>
+      <div class="table-wrap"><table><thead><tr><th>Source</th><th>Orders</th><th>Revenue</th></tr></thead><tbody>
+        {% for r in revenue_by_source %}<tr><td>{{ r.src }}</td><td>{{ r.n }}</td><td>{{ r.revenue|cash }}</td></tr>
+        {% else %}<tr><td colspan="3" class="muted">No sales in this period.</td></tr>{% endfor %}</tbody></table></div>
+      <p class="small muted">Sources come from <code>utm_source</code> campaign links and affiliate <code>?ref=</code> links.</p></section>
+    <section><h3>Sign-ups by source</h3>
+      <div class="table-wrap"><table><thead><tr><th>Source</th><th>New students</th></tr></thead><tbody>
+        {% for r in signups_by_source %}<tr><td>{{ r.src }}</td><td>{{ r.n }}</td></tr>
+        {% else %}<tr><td colspan="2" class="muted">No sign-ups in this period.</td></tr>{% endfor %}</tbody></table></div></section>
+  </div>
+
   <h2>Students</h2>
   <div class="stats">
     <div class="card stat"><div class="small muted">Registered students</div><div class="n">{{ kpi.students }}</div>
@@ -55,11 +69,11 @@
     <div class="card stat"><div class="small muted">Active (logged in, 30 days)</div><div class="n">{{ kpi.active_30d }}</div>
       <div class="small muted">{{ (kpi.active_30d * 100 / kpi.students)|round|int if kpi.students else 0 }}% of students</div></div>
   </div>
-  <div class="grid-2" style="grid-template-columns: 1fr 1fr">
+  <div class="grid-2 even">
     {{ bar_chart(enrollment_series, "New enrollments") }}
     {{ bar_chart(signup_series, "New student accounts") }}
   </div>
-  <div class="grid-2" style="grid-template-columns: 1fr 1fr">
+  <div class="grid-2 even">
     <section><h3>Most popular courses</h3>
       {% set top = popular[0].students if popular else 1 %}
       {% for p in popular %}

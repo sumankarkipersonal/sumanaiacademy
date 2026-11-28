@@ -4,7 +4,9 @@ from datetime import timedelta
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_from_directory, url_for
 
 from .db import execute, is_enrolled, query
+from .gamification import level_for, user_stats
 from .lms import can_access_course, course_progress
+from .marketing import subscribe, unsubscribe_email
 from .security import login_required
 from .timeutil import COMMON_TIMEZONES, is_valid_timezone, parse_utc, utcnow
 
@@ -49,7 +51,9 @@ def dashboard():
             nxt = query("SELECT * FROM live_sessions WHERE cohort_id = ? AND status = 'scheduled' AND ends_at >= ? "
                         "ORDER BY starts_at LIMIT 1", (r["cohort_id"], now_iso), one=True)
         courses.append({"row": r, "next_session": nxt, "progress": course_progress(r["course_id"], g.user["id"])})
-    return render_template("student/dashboard.html", courses=courses)
+    stats = user_stats(g.user)
+    return render_template("student/dashboard.html", courses=courses, xp=stats["xp"], level=level_for(stats["xp"]),
+                           streak=stats["current_streak"])
 
 
 @bp.get("/cohorts/<int:cohort_id>")
@@ -100,6 +104,11 @@ def profile():
         else:
             execute("UPDATE users SET first_name = ?, last_name = ?, timezone = ? WHERE id = ?",
                     (first, last, tz, g.user["id"]))
+            wants = bool(request.form.get("marketing_opt_in"))
+            if wants and not g.user["marketing_opt_in"]:
+                subscribe(g.user["email"], first, g.user["id"], "profile")
+            elif not wants and g.user["marketing_opt_in"]:
+                unsubscribe_email(g.user["email"])
             flash("Profile updated.", "success")
             return redirect(url_for("student.profile"))
     timezones = COMMON_TIMEZONES if g.user["timezone"] in COMMON_TIMEZONES else [g.user["timezone"], *COMMON_TIMEZONES]

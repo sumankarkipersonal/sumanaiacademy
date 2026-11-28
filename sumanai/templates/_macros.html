@@ -17,6 +17,7 @@
 <figure class="chart card">
   <figcaption><strong>{{ title }}</strong>
     <span class="small muted"> · by {{ chart.grain }} · total {{ (chart.total|cash) if money else chart.total }}</span></figcaption>
+  <div class="chart-scroll">
   <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-label="{{ title }} chart; full data in the table below">
     {% for gl in chart.grid %}
       <line class="grid" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ gl.y }}" y2="{{ gl.y }}"></line>
@@ -32,6 +33,7 @@
       </g>
     {% endfor %}
   </svg>
+  </div>
   <details class="small"><summary>Show as table</summary>
     <div class="table-wrap"><table><thead><tr><th>Period</th><th>{{ title }}</th></tr></thead><tbody>
       {% for p in chart.points %}<tr><td>{{ p.label }}</td><td>{{ p.value|cash if money else p.value }}</td></tr>{% endfor %}

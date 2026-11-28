@@ -26,6 +26,8 @@
       </select>
       <div class="small muted">Live class times will be shown in this time zone. You can change it later.</div>
     </div>
+    <label class="option"><input type="checkbox" name="marketing_opt_in" value="1" {{ 'checked' if form.get('marketing_opt_in') }}>
+      <span>Email me about new courses, cohorts and free resources (optional, unsubscribe any time)</span></label>
     <button class="btn" type="submit">Create account</button>
     <p class="small">Already have an account? <a href="{{ url_for('auth.login', next=request.args.get('next')) }}">Log in</a></p>
   </form>

@@ -4,7 +4,7 @@
 <div class="stack">
   <h1>Announcements</h1>
   <p class="muted">Send a message to students' notification centres, and optionally by email, targeted at everyone, one course, one cohort or a single student.</p>
-  <div class="grid-2" style="grid-template-columns: 1fr 1fr">
+  <div class="grid-2 even">
     <form class="form card" method="post" novalidate>{{ csrf() }}
       {{ field("title", "Title", form, errors, attrs='maxlength="200" placeholder="e.g. New bonus lesson on pandas"') }}
       {{ field("body", "Message", form, errors, type="textarea") }}

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Achievements · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="container stack">
+  <p class="small"><a href="{{ url_for('student.dashboard') }}">← My Courses</a></p>
+  <h1>Achievements</h1>
+
+  <div class="stats">
+    <div class="card stat"><div class="small muted">Level {{ level.number }}</div><div class="n">{{ level.name }}</div>
+      <div class="progress" role="progressbar" aria-valuenow="{{ level.pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress to next level"><span style="width: {{ level.pct }}%"></span></div>
+      <div class="small muted">{% if level.next_at %}{{ stats.xp }} / {{ level.next_at }} XP to {{ level.next_name }}{% else %}{{ stats.xp }} XP: top level!{% endif %}</div></div>
+    <div class="card stat"><div class="small muted">Learning streak</div><div class="n">🔥 {{ stats.current_streak }} day{{ 's' if stats.current_streak != 1 }}</div>
+      <div class="small muted">Best: {{ stats.best_streak }} · {{ stats.active_days }} active day{{ 's' if stats.active_days != 1 }}</div></div>
+    <div class="card stat"><div class="small muted">Badges</div><div class="n">{{ earned_count }} / {{ badges|length }}</div></div>
+  </div>
+
+  <section>
+    <h2>Badges</h2>
+    <div class="badge-grid">
+      {% for b in badges %}
+        <div class="card badge-card {{ 'earned' if b.earned_at else 'locked' }}">
+          <span class="badge-emoji" aria-hidden="true">{{ b.emoji }}</span>
+          <div><strong>{{ b.name }}</strong>
+            <div class="small muted">{{ b.how }}</div>
+            <div class="small">{% if b.earned_at %}<span class="pill green">Earned {{ b.earned_at|localtime('%d %b %Y') }}</span>{% else %}<span class="pill grey">Locked</span>{% endif %}</div></div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="grid-2 even">
+    <section id="leaderboard">
+      <h2>Leaderboard</h2>
+      <p class="small muted">Only students who choose to appear are listed, shown by first name and initial.</p>
+      <form method="post" action="{{ url_for('gamification.toggle_leaderboard') }}">{{ csrf() }}
+        {% if g.user.show_on_leaderboard %}
+          <input type="hidden" name="show" value="0"><button class="btn btn-ghost btn-sm">Hide me from the leaderboard</button>
+        {% else %}
+          <input type="hidden" name="show" value="1"><button class="btn btn-sm">Show me on the leaderboard</button>
+        {% endif %}
+      </form>
+      <div class="table-wrap" style="margin-top:1rem"><table>
+        <thead><tr><th>#</th><th>Student</th><th>XP</th><th>Badges</th></tr></thead>
+        <tbody>
+        {% for r in board %}
+          <tr class="{{ 'me' if r.user_id == g.user.id }}"><td>{{ loop.index }}</td><td>{{ r.name }}{% if r.user_id == g.user.id %} <span class="pill">You</span>{% endif %}</td>
+            <td>{{ r.xp }}</td><td>{{ r.badges }}</td></tr>
+        {% else %}<tr><td colspan="4" class="muted">Nobody has joined the leaderboard yet. Be the first!</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+    <section>
+      <h2>How to earn XP</h2>
+      <div class="table-wrap"><table><tbody>
+        <tr><td>Complete a lesson</td><td>+{{ xp_rules.lesson }}</td></tr>
+        <tr><td>Pass a quiz</td><td>+{{ xp_rules.quiz_pass }}</td></tr>
+        <tr><td>Score 100% on a quiz</td><td>+{{ xp_rules.perfect_quiz }} bonus</td></tr>
+        <tr><td>Submit an assignment</td><td>+{{ xp_rules.submission }}</td></tr>
+        <tr><td>Earn a certificate</td><td>+{{ xp_rules.certificate }}</td></tr>
+        <tr><td>Post in a course forum</td><td>+{{ xp_rules.forum_post }}</td></tr>
+        <tr><td>Get a blog post published</td><td>+{{ xp_rules.blog_post }}</td></tr>
+      </tbody></table></div>
+    </section>
+  </div>
+</div>
+{% endblock %}

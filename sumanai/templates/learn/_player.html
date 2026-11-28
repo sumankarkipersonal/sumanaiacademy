@@ -11,6 +11,7 @@
         <div class="progress"><span style="width: {{ pct }}%"></span></div>
         <p class="small muted">{{ pct }}% complete</p>
       {% endif %}
+      <button class="btn btn-ghost btn-sm outline-toggle" type="button" data-outline-toggle aria-expanded="false">Show course contents</button>
       {% for item in outline %}
         <h4>{{ loop.index }}. {{ item.chapter.title }}</h4>
         <ul>

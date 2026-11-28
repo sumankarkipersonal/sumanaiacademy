@@ -7,6 +7,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from .admin import _get_or_404, _int, _pounds_to_pence
 from .blog import _notify_comment
 from .db import execute, query
+from .gamification import award_badges
 from .notifications import audience_user_ids, notify
 from .security import admin_required
 from .settings import DEFAULTS, LABELS, get_setting, set_setting
@@ -31,6 +32,7 @@ def blog_review(post_id):
         notify(post["author_id"], "blog_review", f"Your post is live: {post['title']}",
                "Your blog post was approved and published." + (f"\n\nNote from Suman: {feedback}" if feedback else ""),
                url_for("blog.post", slug=post["slug"]), email=True)
+        award_badges(post["author_id"])
         flash("Post approved and published.", "success")
     elif decision == "reject":
         if not feedback:

@@ -6,10 +6,12 @@ from pathlib import Path
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_from_directory, url_for
 
 from .admin import _get_or_404, _int, slugify
-from .certificates import completion
+from .certificates import eligible_users
 from .db import execute, query, transaction
+from .gamification import award_badges
 from .enrollment import find_enrollment, upsert_enrollment
-from .lms import correct_answer_text, course_progress, grade_quiz, question_options, render_markdown, video_embed_url
+from .lms import (correct_answer_text, grade_quiz, progress_map, progress_of, question_options, render_markdown,
+                  video_embed_url)
 from .mailer import send_email
 from .notifications import notify
 from .security import admin_required
@@ -364,8 +366,10 @@ def course_students(course_id):
                  "JOIN users u ON u.id = e.user_id LEFT JOIN cohorts ch ON ch.id = e.cohort_id "
                  "WHERE e.course_id = ? ORDER BY e.status, e.created_at", (course_id,))
     certs = {c["user_id"]: c for c in query("SELECT * FROM certificates WHERE course_id = ?", (course_id,))}
-    students = [{"e": r, "progress": course_progress(course_id, r["user_id"]), "cert": certs.get(r["user_id"]),
-                 "eligible": completion(r["user_id"], course_id)["eligible"]} for r in rows]
+    pmap = progress_map(course_id)
+    eligible = eligible_users(course_id, pmap)
+    students = [{"e": r, "progress": progress_of(pmap, r["user_id"]), "cert": certs.get(r["user_id"]),
+                 "eligible": r["user_id"] in eligible} for r in rows]
     return render_template("admin/course_students.html", course=course, students=students)
 
 
@@ -420,6 +424,7 @@ def blog_form(post_id=None):
             if post and post["author_id"] != g.user["id"] and status == "published" and post["status"] != "published":
                 notify(post["author_id"], "blog_review", f"Your post is live: {title}",
                        "Your blog post was reviewed and published.", url_for("blog.post", slug=slug), email=True)
+                award_badges(post["author_id"])
             flash("Post published." if status == "published" else "Draft saved.", "success")
             return redirect(url_for("admin_lms.blog_form", post_id=post_id))
         form = f

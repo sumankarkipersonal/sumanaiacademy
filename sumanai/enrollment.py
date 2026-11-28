@@ -7,6 +7,9 @@ from flask import current_app, url_for
 
 from .db import execute, query, seats_taken, transaction
 from .mailer import send_email
+from .affiliates import record_commission
+from .gamification import award_badges
+from .marketing import emit_event
 from .notifications import notify, path_for
 from .timeutil import parse_utc, utcnow, utcnow_iso
 
@@ -103,6 +106,13 @@ def fulfil_order(order_id: int, gateway_ref: str | None = None) -> str:
                 else path_for("learn.overview", slug=course["slug"]))
         notify(user["id"], "enrollment", f"You're enrolled: {name}",
                "Payment received and your place is confirmed.", link)
+        award_badges(user["id"])
+        paid_order = query("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
+        record_commission(paid_order)
+        emit_event("order.paid", {"order_id": order_id, "email": user["email"], "first_name": user["first_name"],
+                                  "last_name": user["last_name"], "course": course["title"], "course_slug": course["slug"],
+                                  "cohort": cohort["name"] if cohort else None, "amount": paid_order["amount_pence"] / 100,
+                                  "currency": paid_order["currency"], "utm_source": paid_order["utm_source"]})
     else:
         current_app.logger.warning("Order %s paid but cohort %s is full: refund required", order_id, cohort["id"])
         send_email(current_app.config["SUPPORT_EMAIL"], f"Refund required for order #{order_id}",

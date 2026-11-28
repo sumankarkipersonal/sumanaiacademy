@@ -1,0 +1,48 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <p class="small"><a href="{{ url_for('affiliates.admin_list') }}">← Affiliates</a></p>
+  <h1>{{ aff.first_name }} {{ aff.last_name }} <span class="pill {{ {'approved': 'green', 'pending': 'amber', 'suspended': 'red'}.get(aff.status, 'grey') }}">{{ aff.status }}</span></h1>
+  <p class="muted" style="margin:0">{{ aff.email }} · code <code>{{ aff.code }}</code> · applied {{ aff.created_at|localtime('%d %b %Y') }}</p>
+
+  <div class="grid-2 even">
+    <div class="card stack">
+      <h3 style="margin:0">Application</h3>
+      {% if aff.website %}<p style="margin:0"><strong>Website:</strong> {{ aff.website }}</p>{% endif %}
+      <p style="margin:0; white-space: pre-line"><strong>Plan:</strong> {{ aff.pitch }}</p>
+      <p style="margin:0"><strong>Payout details:</strong> {{ aff.payout_details or '—' }}</p>
+      <form class="actions" method="post" style="margin:0">{{ csrf() }}
+        {% if aff.status != 'approved' %}<button class="btn btn-success btn-sm" name="action" value="approve">Approve</button>{% endif %}
+        {% if aff.status == 'pending' %}<button class="btn btn-ghost btn-sm" name="action" value="reject">Reject</button>{% endif %}
+        {% if aff.status == 'approved' %}<button class="btn btn-danger btn-sm" name="action" value="suspend">Suspend</button>{% endif %}
+      </form>
+    </div>
+    <div class="card stack">
+      <h3 style="margin:0">Earnings</h3>
+      <p style="margin:0">{{ stats.clicks }} clicks · {{ stats.sales }} sales ({{ stats.revenue|cash }}) ·
+        {{ stats.conversion ~ '% conversion' if stats.conversion is not none else 'no clicks yet' }}</p>
+      <p style="margin:0">Pending {{ stats.pending|cash }} · <strong>To pay {{ stats.approved|cash }}</strong> · Paid {{ stats.paid|cash }}</p>
+      <form method="post" data-confirm="Record that you've paid {{ stats.approved|cash }} to this affiliate?">{{ csrf() }}
+        <button class="btn btn-sm" name="action" value="payout" {{ 'disabled' if not stats.approved }}>Mark {{ stats.approved|cash }} as paid</button></form>
+      <form class="actions" method="post" style="margin:0; align-items:end">{{ csrf() }}
+        <div><label for="commission_percent" class="small">Commission %</label>
+          <input id="commission_percent" name="commission_percent" type="number" min="0" max="90" value="{{ aff.commission_percent }}" style="width:7rem"></div>
+        <button class="btn btn-ghost btn-sm" name="action" value="rate">Update rate</button>
+      </form>
+    </div>
+  </div>
+
+  <h2>Commissions</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Buyer</th><th>Course</th><th>Order</th><th>Commission</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for c in commissions %}
+      <tr><td class="small">{{ c.created_at|localtime('%d %b %Y') }}</td><td class="small">{{ c.buyer }}</td><td>{{ c.course_title }}</td>
+        <td>{{ c.order_amount|cash }} <span class="small muted">({{ c.order_status }})</span></td><td>{{ c.amount_pence|cash }}</td>
+        <td><span class="pill {{ {'approved': 'green', 'paid': 'green', 'pending': 'amber', 'void': 'grey'}[c.status] }}">{{ c.status }}</span></td></tr>
+    {% else %}<tr><td colspan="6" class="muted">No commissions yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

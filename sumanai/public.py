@@ -66,10 +66,10 @@ def courses():
         sql += " AND skill_level = ?"
         params.append(level)
     rows = query(sql + " ORDER BY title", params)
-    listing = []
-    for course in rows:
-        upcoming = _upcoming_cohorts(course["id"])
-        listing.append((course, upcoming[0] if upcoming else None))
+    next_cohort = {}
+    for cohort in _upcoming_cohorts():  # one query for all courses, earliest first
+        next_cohort.setdefault(cohort["course_id"], cohort)
+    listing = [(course, next_cohort.get(course["id"])) for course in rows]
     topics = [r["topic"] for r in query("SELECT DISTINCT topic FROM courses WHERE is_published = 1 AND topic != '' ORDER BY topic")]
     return render_template("public/courses.html", listing=listing, q=q, level=level, ctype=ctype, topic=topic, topics=topics)
 

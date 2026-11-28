@@ -4,7 +4,7 @@
 <div class="stack">
   <p class="small"><a href="{{ url_for('admin.course_manage', course_id=lesson.course_id) }}#curriculum">← Back to course</a> · {{ lesson.chapter_title }}</p>
   <h1>Edit lesson</h1>
-  <div class="grid-2" style="grid-template-columns: 1fr 1fr">
+  <div class="grid-2 even">
     <form class="form card" method="post" novalidate>{{ csrf() }}
       {{ field("title", "Title", form, errors) }}
       {{ field("video_url", "Video link (YouTube or Vimeo, optional)", form, errors, type="url", required=false, attrs='placeholder="https://www.youtube.com/watch?v=..."') }}

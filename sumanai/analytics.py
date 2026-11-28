@@ -6,18 +6,21 @@ scale these move to cached/materialised aggregates.
 """
 import csv
 import io
+import time
 from collections import OrderedDict
 from datetime import date, timedelta
 
 from flask import Blueprint, Response, g, render_template, request
 
+from .cache import cached
 from .certificates import certificate_for, completion
 from .db import query
-from .lms import course_progress
+from .lms import progress_map, progress_of
 from .security import admin_required, login_required
 from .timeutil import utcnow
 
 bp = Blueprint("analytics", __name__)
+ANALYTICS_TTL = 60  # seconds
 
 RANGES = OrderedDict([("7", "Last 7 days"), ("30", "Last 30 days"), ("90", "Last 90 days"),
                       ("365", "Last 12 months"), ("all", "All time"), ("custom", "Custom")])
@@ -122,6 +125,16 @@ def bar_chart(points, grain="day", width=720, height=220):
 @admin_required
 def admin_analytics():
     start, end, preset = date_range()
+    # Aggregates over every student are cached for a minute per period (per worker);
+    # "Refresh now" (?fresh=1) recomputes immediately.
+    data, computed_at = cached(("analytics", start.isoformat(), end.isoformat()), ANALYTICS_TTL,
+                               lambda: _analytics_data(start, end), refresh=bool(request.args.get("fresh")))
+    age = max(0, int(time.time() - computed_at))
+    return render_template("admin/analytics.html", start=start, end=end, preset=preset, ranges=RANGES,
+                           cache_age=age, **data)
+
+
+def _analytics_data(start: date, end: date) -> dict:
     lo, hi = _bounds(start, end)
     now = utcnow()
     day = lambda n: (now - timedelta(days=n)).isoformat(timespec="seconds")  # noqa: E731
@@ -159,11 +172,19 @@ def admin_analytics():
                     "JOIN enrollments e ON e.course_id = c.id AND e.status = 'active' GROUP BY c.id ORDER BY students DESC LIMIT 8")
 
     # Engagement -------------------------------------------------------------------------
+    pmaps = {}  # course_id -> progress_map, computed once per course
+
+    def pmap_for(course_id):
+        if course_id not in pmaps:
+            pmaps[course_id] = progress_map(course_id)
+        return pmaps[course_id]
+
     self_paced = []
     for c in query("SELECT id, title FROM courses WHERE course_type = 'self_paced' ORDER BY title"):
         users = [r["user_id"] for r in query("SELECT DISTINCT user_id FROM enrollments WHERE course_id = ? AND status = 'active'",
                                              (c["id"],))]
-        pcts = [course_progress(c["id"], u)[2] for u in users]
+        pm = pmap_for(c["id"])
+        pcts = [progress_of(pm, u)[2] for u in users]
         certs = query("SELECT COUNT(*) n FROM certificates WHERE course_id = ?", (c["id"],), one=True)["n"]
         self_paced.append({"course": c, "students": len(users), "avg": round(sum(pcts) / len(pcts)) if pcts else None,
                            "completed": sum(p == 100 for p in pcts), "certificates": certs})
@@ -187,13 +208,14 @@ def admin_analytics():
     for ch in query("SELECT ch.*, c.title AS course_title FROM cohorts ch JOIN courses c ON c.id = ch.course_id "
                     "WHERE ch.status != 'draft' ORDER BY ch.start_date DESC LIMIT 20"):
         users = [r["user_id"] for r in query("SELECT user_id FROM enrollments WHERE cohort_id = ? AND status = 'active'", (ch["id"],))]
-        marks = ",".join("?" * len(users)) or "NULL"
-        pcts = [course_progress(ch["course_id"], u)[2] for u in users]
+        members = "(SELECT user_id FROM enrollments WHERE cohort_id = ? AND status = 'active')"
+        pm = pmap_for(ch["course_id"])
+        pcts = [progress_of(pm, u)[2] for u in users]
         best = query(f"SELECT AVG(best) v FROM (SELECT MAX(a.score * 100.0 / a.max_score) best FROM quiz_attempts a "
-                     f"JOIN quizzes q ON q.id = a.quiz_id WHERE q.course_id = ? AND a.max_score > 0 AND a.user_id IN ({marks}) "
-                     f"GROUP BY a.user_id, a.quiz_id)", (ch["course_id"], *users), one=True)["v"]
+                     f"JOIN quizzes q ON q.id = a.quiz_id WHERE q.course_id = ? AND a.max_score > 0 AND a.user_id IN {members} "
+                     f"GROUP BY a.user_id, a.quiz_id)", (ch["course_id"], ch["id"]), one=True)["v"]
         sub = query(f"SELECT COUNT(*) n, COALESCE(SUM(s.is_late), 0) late FROM submissions s JOIN assignments a ON a.id = s.assignment_id "
-                    f"WHERE a.course_id = ? AND s.user_id IN ({marks})", (ch["course_id"], *users), one=True)
+                    f"WHERE a.course_id = ? AND s.user_id IN {members}", (ch["course_id"], ch["id"]), one=True)
         sessions = query("SELECT COUNT(*) total, COALESCE(SUM(ends_at < ?), 0) done FROM live_sessions "
                          "WHERE cohort_id = ? AND status = 'scheduled'", (now.isoformat(timespec="seconds"), ch["id"]), one=True)
         cohorts.append({"c": ch, "seats": len(users), "fill": round(len(users) * 100 / ch["capacity"]) if ch["capacity"] else 0,
@@ -202,13 +224,23 @@ def admin_analytics():
                         "sessions": sessions})
 
     timezones = query("SELECT timezone, COUNT(*) n FROM users WHERE role = 'student' GROUP BY timezone ORDER BY n DESC LIMIT 12")
-    return render_template("admin/analytics.html", start=start, end=end, preset=preset, ranges=RANGES, kpi=kpi,
+
+    # Marketing attribution ---------------------------------------------------------------
+    signups_by_source = query(
+        "SELECT CASE WHEN utm_source = '' THEN '(direct / unknown)' ELSE utm_source END src, COUNT(*) n FROM users "
+        "WHERE role = 'student' AND created_at >= ? AND created_at < ? GROUP BY src ORDER BY n DESC LIMIT 10", (lo, hi))
+    revenue_by_source = query(
+        "SELECT CASE WHEN o.affiliate_id IS NOT NULL THEN 'Affiliate: ' || a.code "
+        "WHEN o.utm_source != '' THEN o.utm_source ELSE '(direct / unknown)' END src, COUNT(*) n, SUM(o.amount_pence) revenue "
+        "FROM orders o LEFT JOIN affiliates a ON a.id = o.affiliate_id "
+        "WHERE o.status = 'paid' AND o.paid_at >= ? AND o.paid_at < ? GROUP BY src ORDER BY revenue DESC LIMIT 12", (lo, hi))
+    return dict(kpi=kpi,
                            sales=sales, by_type=by_type, by_course=by_course, by_cohort=by_cohort,
                            revenue_series=revenue_series, enrollment_series=enrollment_series, signup_series=signup_series,
                            popular=popular, self_paced=self_paced,
                            avg_completion=round(sum(avg_completion) / len(avg_completion)) if avg_completion else None,
                            quiz=quiz, subs=subs, lessons_done=lessons_done, community=community, cohorts=cohorts,
-                           timezones=timezones)
+                           timezones=timezones, signups_by_source=signups_by_source, revenue_by_source=revenue_by_source)
 
 
 def _csv_cell(value):

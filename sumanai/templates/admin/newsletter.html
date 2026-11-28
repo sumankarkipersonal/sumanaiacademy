@@ -1,0 +1,41 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block admin %}
+<div class="stack">
+  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
+    <h1 style="margin:0">Newsletter &amp; integrations</h1>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('marketing.subscribers_csv') }}">⬇ Subscribers CSV (with consent dates)</a>
+  </div>
+  <div class="stats">
+    <div class="card stat"><div class="small muted">Subscribers</div><div class="n">{{ counts.get('subscribed', 0) }}</div>
+      <div class="small muted">{{ counts.get('unsubscribed', 0) }} unsubscribed</div></div>
+    <div class="card stat"><div class="small muted">Mailchimp sync</div>
+      <div class="n" style="font-size:1.1rem">{{ 'Connected' if integrations.mailchimp else 'Not set up' }}</div>
+      <div class="small muted">{{ integrations.mailchimp_pending }} change(s) waiting to sync{{ '' if integrations.mailchimp else ' (set MAILCHIMP_* in .env)' }}</div></div>
+    <div class="card stat"><div class="small muted">CRM webhook</div>
+      <div class="n" style="font-size:1.1rem">{{ 'Connected' if integrations.crm else 'Not set up' }}</div>
+      <div class="small muted">{% if integrations.crm %}{{ integrations.crm_pending }} event(s) queued{% if integrations.crm_failing %} · <strong>{{ integrations.crm_failing }} failing</strong>{% endif %}{% else %}set CRM_WEBHOOK_URL in .env{% endif %}</div></div>
+  </div>
+  {% if sources %}<p class="small muted" style="margin:0">Where subscribers signed up: {% for s in sources %}{{ s.src }} {{ s.n }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+
+  <div class="grid-2 even">
+    <form class="form card" method="post" novalidate>{{ csrf() }}
+      <h2 style="margin:0">Send a newsletter</h2>
+      {{ field("subject", "Subject", form, errors, attrs='maxlength="200"') }}
+      {{ field("body", "Message (plain text)", form, errors, type="textarea", attrs='style="min-height:240px"') }}
+      <p class="small muted" style="margin:0">Goes to {{ counts.get('subscribed', 0) }} subscriber(s). An unsubscribe link and one-click unsubscribe headers are added automatically.</p>
+      <div class="actions" style="margin:0">
+        <button class="btn btn-ghost" name="action" value="test">Send a test to me</button>
+        <button class="btn" name="action" value="send" {{ 'disabled' if not counts.get('subscribed') }}>Send to all subscribers</button>
+      </div>
+    </form>
+    <section class="stack">
+      <h2>Sent</h2>
+      {% for n in history %}
+        <div class="card"><strong>{{ n.subject }}</strong>
+          <p class="small muted" style="margin:.2rem 0 0">{{ n.created_at|localtime }} · {{ n.recipients }} recipient{{ 's' if n.recipients != 1 }}</p></div>
+      {% else %}<p class="muted">No newsletters yet.</p>{% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}

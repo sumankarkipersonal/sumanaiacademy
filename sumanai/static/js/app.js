@@ -117,3 +117,36 @@ document.querySelectorAll("[data-print]").forEach(function (b) {
   radios.forEach(function (r) { r.addEventListener("change", sync); });
   sync();
 })();
+
+// Phase 4 -------------------------------------------------------------------------
+document.documentElement.classList.add("js");
+
+// Course player: collapsible outline on phones.
+document.querySelectorAll("[data-outline-toggle]").forEach(function (btn) {
+  var box = btn.closest(".outline");
+  btn.addEventListener("click", function () {
+    var open = box.classList.toggle("open");
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    btn.textContent = open ? "Hide course contents" : "Show course contents";
+  });
+});
+
+// Copy buttons (affiliate links).
+document.querySelectorAll("[data-copy]").forEach(function (btn) {
+  btn.hidden = false;
+  btn.addEventListener("click", function () {
+    var input = document.getElementById(btn.dataset.copy);
+    if (!input) return;
+    var done = function () { var t = btn.textContent; btn.textContent = "Copied!"; setTimeout(function () { btn.textContent = t; }, 1500); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(input.value).then(done, function () { input.select(); }); }
+    else { input.select(); }
+  });
+});
+
+// Installable app: register the service worker (served from the site root).
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
+}
+
+// Charts that scroll on small screens start at the newest data (the right-hand end).
+document.querySelectorAll(".chart-scroll").forEach(function (el) { el.scrollLeft = el.scrollWidth; });

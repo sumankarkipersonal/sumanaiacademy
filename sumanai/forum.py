@@ -3,6 +3,7 @@ instructor moderation (pin, lock, delete) and reply notifications."""
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from .db import execute, query, transaction
+from .gamification import award_badges
 from .learn import _player_context
 from .lms import can_access_course, render_markdown
 from .notifications import admin_ids, notify
@@ -91,6 +92,7 @@ def new_thread(slug):
     others = [uid for uid in admin_ids() if uid != g.user["id"]]
     if others:
         notify(others, "forum", f"New discussion in {course['title']}", f"{g.user['first_name']} asked: {title}", link)
+    award_badges(g.user["id"])
     flash("Discussion started.", "success")
     return redirect(link)
 
@@ -125,6 +127,7 @@ def reply(slug, thread_id):
         post_id = execute("INSERT INTO forum_posts (thread_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
                           (thread_id, g.user["id"], body, now))
         execute("UPDATE forum_threads SET last_post_at = ? WHERE id = ?", (now, thread_id))
+    award_badges(g.user["id"])
     participants = {r["user_id"] for r in query("SELECT DISTINCT user_id FROM forum_posts WHERE thread_id = ?", (thread_id,))}
     participants.add(t["user_id"])
     participants.discard(g.user["id"])

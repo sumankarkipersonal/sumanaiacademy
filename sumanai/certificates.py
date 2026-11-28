@@ -11,7 +11,9 @@ import secrets
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from .db import execute, query
-from .lms import can_access_course, course_progress
+from .gamification import award_badges
+from .marketing import emit_event
+from .lms import can_access_course, course_progress, progress_map
 from .notifications import notify
 from .security import admin_required, login_required
 from .timeutil import utcnow_iso
@@ -38,6 +40,25 @@ def completion(user_id: int, course_id: int) -> dict:
     }
 
 
+def eligible_users(course_id: int, pmap=None) -> set[int]:
+    """Batch version of completion()['eligible'] for every student in a course (a few
+    grouped queries instead of several per student)."""
+    total, progress = pmap or progress_map(course_id)
+    n_quizzes = query("SELECT COUNT(*) n FROM quizzes WHERE course_id = ? AND is_published = 1", (course_id,), one=True)["n"]
+    n_assign = query("SELECT COUNT(*) n FROM assignments WHERE course_id = ? AND is_published = 1", (course_id,), one=True)["n"]
+    if not (total or n_quizzes or n_assign):
+        return set()
+    passed = {r["user_id"]: r["n"] for r in query(
+        "SELECT a.user_id, COUNT(DISTINCT a.quiz_id) n FROM quiz_attempts a JOIN quizzes q ON q.id = a.quiz_id "
+        "WHERE q.course_id = ? AND q.is_published = 1 AND a.passed = 1 GROUP BY a.user_id", (course_id,))}
+    graded = {r["user_id"]: r["n"] for r in query(
+        "SELECT s.user_id, COUNT(*) n FROM submissions s JOIN assignments a ON a.id = s.assignment_id "
+        "WHERE a.course_id = ? AND a.is_published = 1 AND s.grade IS NOT NULL GROUP BY s.user_id", (course_id,))}
+    users = {r["user_id"] for r in query("SELECT DISTINCT user_id FROM enrollments WHERE course_id = ?", (course_id,))}
+    return {u for u in users
+            if progress.get(u, (0,))[0] == total and passed.get(u, 0) == n_quizzes and graded.get(u, 0) == n_assign}
+
+
 def certificate_for(user_id: int, course_id: int):
     return query("SELECT * FROM certificates WHERE user_id = ? AND course_id = ?", (user_id, course_id), one=True)
 
@@ -61,6 +82,10 @@ def issue_certificate(user_id: int, course_id: int, issued_by: str = "auto"):
     link = url_for("certificates.view", code=code)
     notify(user_id, "certificate", f"Certificate earned: {course['title']}",
            "Congratulations! Your certificate of completion is ready to view, print or share.", link, email=True)
+    award_badges(user_id)
+    user = query("SELECT email, first_name, last_name FROM users WHERE id = ?", (user_id,), one=True)
+    emit_event("certificate.issued", {"email": user["email"], "first_name": user["first_name"], "last_name": user["last_name"],
+                                      "course": course["title"], "code": code})
     return certificate_for(user_id, course_id)
 
 

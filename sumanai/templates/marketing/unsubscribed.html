@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Email preferences · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="narrow stack" style="text-align:center; padding: 2rem 0">
+  {% if done %}
+    <h1>You're unsubscribed</h1>
+    <p class="muted"><strong>{{ email }}</strong> won't receive newsletters or marketing emails any more.
+      You'll still get emails about courses you're enrolled in (like class reminders and grades).</p>
+    <p><a href="{{ url_for('public.home') }}">Back to SumanAI Academy</a></p>
+  {% else %}
+    <h1>Unsubscribe?</h1>
+    <p class="muted">Stop newsletters and marketing emails to <strong>{{ email }}</strong>.</p>
+    <form method="post" action="{{ url_for('marketing.unsubscribe', token=token) }}">
+      <button class="btn">Unsubscribe</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

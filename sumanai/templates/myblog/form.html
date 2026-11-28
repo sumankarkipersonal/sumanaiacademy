@@ -10,7 +10,7 @@
   {% elif post and post.status == 'pending' %}
     <div class="flash info">This post is waiting for review. Editing it and saving as a draft takes it out of the queue.</div>
   {% endif %}
-  <div class="grid-2" style="grid-template-columns: 1fr 1fr">
+  <div class="grid-2 even">
     <form class="form card" method="post" novalidate>{{ csrf() }}
       {{ field("title", "Title", form, errors, attrs='maxlength="200"') }}
       <div class="row">

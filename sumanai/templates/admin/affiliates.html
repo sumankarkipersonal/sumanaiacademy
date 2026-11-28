@@ -1,0 +1,23 @@
+{% extends "admin/_layout.html" %}
+{% block admin %}
+<div class="stack">
+  <h1>Affiliates</h1>
+  <p class="muted small">Commissions become payable {{ config.AFFILIATE_HOLD_DAYS }} days after the sale (the refund window). Refunded orders void their commission.</p>
+  <nav class="tabs" aria-label="Filter affiliates">
+    {% for s, label in [('', 'All'), ('pending', 'Applications'), ('approved', 'Approved'), ('suspended', 'Suspended'), ('rejected', 'Rejected')] %}
+      <a href="{{ url_for('affiliates.admin_list', status=s) if s else url_for('affiliates.admin_list') }}" class="{{ 'active' if status == s }}">{{ label }}{% if s %} ({{ counts.get(s, 0) }}){% endif %}</a>
+    {% endfor %}
+  </nav>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Affiliate</th><th>Code</th><th>Rate</th><th>Clicks</th><th>Sales</th><th>Pending</th><th>To pay</th><th>Paid</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for a in rows %}
+      <tr><td><a href="{{ url_for('affiliates.admin_detail', aff_id=a.id) }}">{{ a.first_name }} {{ a.last_name }}</a><br><span class="small muted">{{ a.email }}</span></td>
+        <td><code>{{ a.code }}</code></td><td>{{ a.commission_percent }}%</td><td>{{ a.clicks }}</td><td>{{ a.sales }}</td>
+        <td>{{ a.pending|cash }}</td><td><strong>{{ a.owed|cash }}</strong></td><td>{{ a.paid|cash }}</td>
+        <td><span class="pill {{ {'approved': 'green', 'pending': 'amber', 'suspended': 'red'}.get(a.status, 'grey') }}">{{ a.status }}</span></td></tr>
+    {% else %}<tr><td colspan="9" class="muted">No affiliates yet. Students can apply from the footer link or their profile.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

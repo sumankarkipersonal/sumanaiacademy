@@ -17,7 +17,9 @@ import urllib.request
 
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 
+from .affiliates import referrer_for
 from .coupons import check_coupon
+from .tracking import current_utm
 from .db import execute, is_enrolled, query, transaction
 from .enrollment import cohort_availability, find_enrollment, fulfil_order
 from .security import login_required
@@ -129,11 +131,14 @@ def _checkout(course, cohort, price_pence: int, back_url: str):
             if error:
                 flash(error, "error")
                 return redirect(back_url)
+        affiliate = referrer_for(g.user["id"])
+        utm_source = current_utm()[0] or g.user["utm_source"]
         order_id = execute(
-            "INSERT INTO orders (user_id, course_id, cohort_id, amount_pence, currency, gateway, coupon_id, discount_pence, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO orders (user_id, course_id, cohort_id, amount_pence, currency, gateway, coupon_id, discount_pence, "
+            "affiliate_id, utm_source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (g.user["id"], course["id"], cohort["id"] if cohort else None, price_pence - discount,
-             current_app.config["CURRENCY"], gateway.name, coupon["id"] if coupon else None, discount, utcnow_iso()),
+             current_app.config["CURRENCY"], gateway.name, coupon["id"] if coupon else None, discount,
+             affiliate["id"] if affiliate else None, utm_source, utcnow_iso()),
         )
     order = query("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
     if order["amount_pence"] == 0:  # free (or 100% off): no gateway round-trip

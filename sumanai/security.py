@@ -20,7 +20,10 @@ def load_current_user() -> None:
 
 
 def login_user(user) -> None:
-    session.clear()  # prevents session fixation
+    # Clearing prevents session fixation; referral/campaign attribution for this visit is kept.
+    keep = {k: session[k] for k in ("ref", "utm", "ref_counted") if k in session}
+    session.clear()
+    session.update(keep)
     session["user_id"] = user["id"]
     session.permanent = True
 
@@ -95,7 +98,9 @@ def verify_reset_token(token: str):
 
 # --- CSRF ---------------------------------------------------------------------
 
-CSRF_EXEMPT_ENDPOINTS = {"payments.stripe_webhook"}
+# The unsubscribe endpoint is authenticated by its signed token and must accept RFC 8058
+# one-click POSTs sent by mail providers, which carry no CSRF token.
+CSRF_EXEMPT_ENDPOINTS = {"payments.stripe_webhook", "marketing.unsubscribe"}
 
 
 def csrf_token() -> str:

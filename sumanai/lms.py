@@ -75,23 +75,23 @@ def video_embed_url(url: str) -> str | None:
 # --- Curriculum & progress ------------------------------------------------------------
 
 def course_outline(course_id: int, user_id: int | None = None):
-    """Chapters with their lessons and published quizzes/assignments, plus completion flags."""
+    """Chapters with their lessons and published quizzes/assignments, plus completion flags.
+    A fixed number of queries however large the course is (no per-chapter queries)."""
     done = set()
     if user_id:
         done = {r["lesson_id"] for r in query(
             "SELECT lp.lesson_id FROM lesson_progress lp JOIN lessons l ON l.id = lp.lesson_id "
             "JOIN chapters c ON c.id = l.chapter_id WHERE lp.user_id = ? AND c.course_id = ?", (user_id, course_id))}
-    outline = []
-    for ch in query("SELECT * FROM chapters WHERE course_id = ? ORDER BY position, id", (course_id,)):
-        lessons = [{"lesson": l, "done": l["id"] in done}
-                   for l in query("SELECT * FROM lessons WHERE chapter_id = ? ORDER BY position, id", (ch["id"],))]
-        outline.append({
-            "chapter": ch,
-            "lessons": lessons,
-            "quizzes": query("SELECT * FROM quizzes WHERE chapter_id = ? AND is_published = 1 ORDER BY id", (ch["id"],)),
-            "assignments": query("SELECT * FROM assignments WHERE chapter_id = ? AND is_published = 1 ORDER BY id", (ch["id"],)),
-        })
-    return outline
+    chapters = query("SELECT * FROM chapters WHERE course_id = ? ORDER BY position, id", (course_id,))
+    by_chapter = {ch["id"]: {"chapter": ch, "lessons": [], "quizzes": [], "assignments": []} for ch in chapters}
+    for l in query("SELECT l.* FROM lessons l JOIN chapters c ON c.id = l.chapter_id WHERE c.course_id = ? "
+                   "ORDER BY l.position, l.id", (course_id,)):
+        by_chapter[l["chapter_id"]]["lessons"].append({"lesson": l, "done": l["id"] in done})
+    for table, key in (("quizzes", "quizzes"), ("assignments", "assignments")):
+        for row in query(f"SELECT * FROM {table} WHERE course_id = ? AND is_published = 1 ORDER BY id", (course_id,)):
+            if row["chapter_id"] in by_chapter:
+                by_chapter[row["chapter_id"]][key].append(row)
+    return list(by_chapter.values())
 
 
 def course_progress(course_id: int, user_id: int) -> tuple[int, int, int]:
@@ -104,6 +104,21 @@ def course_progress(course_id: int, user_id: int) -> tuple[int, int, int]:
     )
     total, done = row["total"], row["done"]
     return done, total, (round(done * 100 / total) if total else 0)
+
+
+def progress_map(course_id: int) -> tuple[int, dict]:
+    """Lesson progress for every student in a course in two queries:
+    (total lessons, {user_id: (done, total, percent)}). Users with no progress are absent."""
+    total = query("SELECT COUNT(*) n FROM lessons l JOIN chapters c ON c.id = l.chapter_id WHERE c.course_id = ?",
+                  (course_id,), one=True)["n"]
+    rows = query("SELECT lp.user_id, COUNT(*) done FROM lesson_progress lp JOIN lessons l ON l.id = lp.lesson_id "
+                 "JOIN chapters c ON c.id = l.chapter_id WHERE c.course_id = ? GROUP BY lp.user_id", (course_id,))
+    return total, {r["user_id"]: (r["done"], total, round(r["done"] * 100 / total) if total else 0) for r in rows}
+
+
+def progress_of(pmap: tuple[int, dict], user_id: int) -> tuple[int, int, int]:
+    total, by_user = pmap
+    return by_user.get(user_id, (0, total, 0))
 
 
 def ordered_lessons(course_id: int):

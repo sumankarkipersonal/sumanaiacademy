@@ -7,6 +7,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from werkzeug.utils import secure_filename
 
 from .db import execute, query
+from .gamification import award_badges
 from .lms import (active_enrollments, assignment_due, can_access_course, correct_answer_text, course_outline,
                   course_progress, first_enrollment_date, grade_quiz, ordered_lessons, question_options,
                   render_markdown, submission_status, video_embed_url)
@@ -96,6 +97,7 @@ def lesson_complete(slug, lesson_id):
         return redirect(url_for("learn.lesson", slug=slug, lesson_id=lesson_id))
     execute("INSERT OR IGNORE INTO lesson_progress (user_id, lesson_id, completed_at) VALUES (?, ?, ?)",
             (g.user["id"], lesson_id, utcnow_iso()))
+    award_badges(g.user["id"])
     nxt = request.form.get("next_id", type=int)
     return redirect(url_for("learn.lesson", slug=slug, lesson_id=nxt) if nxt else url_for("learn.overview", slug=slug))
 
@@ -135,6 +137,7 @@ def quiz(slug, quiz_id):
         attempt_id = execute("INSERT INTO quiz_attempts (quiz_id, user_id, answers, score, max_score, passed, created_at) "
                              "VALUES (?, ?, ?, ?, ?, ?, ?)",
                              (quiz_id, g.user["id"], json.dumps(answers), score, max_score, int(passed), utcnow_iso()))
+        award_badges(g.user["id"])
         return redirect(url_for("learn.quiz_attempt", slug=slug, quiz_id=quiz_id, attempt_id=attempt_id))
     return render_template("learn/quiz.html", quiz=qz, questions=questions, attempts=attempts, remaining=remaining,
                            options_of=question_options, **_player_context(course))
@@ -201,6 +204,7 @@ def assignment(slug, assignment_id):
                 else:
                     execute("INSERT INTO submissions (assignment_id, user_id, stored_name, original_name, submitted_at, is_late) "
                             "VALUES (?, ?, ?, ?, ?, ?)", (assignment_id, g.user["id"], stored, original, now, late))
+                award_badges(g.user["id"])
                 flash("Submitted late — it's been recorded with the time." if late else "Submitted. Nice work!",
                       "warning" if late else "success")
         return redirect(url_for("learn.assignment", slug=slug, assignment_id=assignment_id))
@@ -230,16 +234,23 @@ def my_submission(slug, assignment_id):
 def grades(slug):
     course = _course_or_404(slug)
     _require_access(course)
+    # Two queries for all attempts/submissions instead of a few per quiz and assignment.
+    attempts: dict = {}
+    for a in query("SELECT a.* FROM quiz_attempts a JOIN quizzes q ON q.id = a.quiz_id WHERE q.course_id = ? AND a.user_id = ? "
+                   "ORDER BY a.created_at", (course["id"], g.user["id"])):
+        attempts.setdefault(a["quiz_id"], []).append(a)
     quizzes = []
     for qz in query("SELECT * FROM quizzes WHERE course_id = ? AND is_published = 1 ORDER BY id", (course["id"],)):
-        best = query("SELECT * FROM quiz_attempts WHERE quiz_id = ? AND user_id = ? "
-                     "ORDER BY score * 1.0 / max_score DESC, created_at LIMIT 1", (qz["id"], g.user["id"]), one=True)
-        n = query("SELECT COUNT(*) n FROM quiz_attempts WHERE quiz_id = ? AND user_id = ?", (qz["id"], g.user["id"]), one=True)["n"]
-        quizzes.append({"quiz": qz, "best": best, "attempts": n})
+        mine = attempts.get(qz["id"], [])
+        best = max(mine, key=lambda a: a["score"] / a["max_score"] if a["max_score"] else 0, default=None)
+        quizzes.append({"quiz": qz, "best": best, "attempts": len(mine)})
     enrolled_at = first_enrollment_date(g.user["id"], course["id"])
+    subs = {s["assignment_id"]: s for s in query(
+        "SELECT s.* FROM submissions s JOIN assignments a ON a.id = s.assignment_id WHERE a.course_id = ? AND s.user_id = ?",
+        (course["id"], g.user["id"]))}
     assignments = []
     for a in query("SELECT * FROM assignments WHERE course_id = ? AND is_published = 1 ORDER BY id", (course["id"],)):
-        sub = query("SELECT * FROM submissions WHERE assignment_id = ? AND user_id = ?", (a["id"], g.user["id"]), one=True)
+        sub = subs.get(a["id"])
         due = assignment_due(a, enrolled_at)
         assignments.append({"a": a, "sub": sub, "due": due, "status": submission_status(sub, due),
                             "feedback": render_markdown(sub["feedback"]) if sub and sub["feedback"] else None})

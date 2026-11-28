@@ -1,5 +1,6 @@
 """Timezone handling. Rule: store UTC, convert only at the edges (forms and display)."""
 from datetime import datetime, timezone
+from functools import lru_cache
 from zoneinfo import ZoneInfo, available_timezones
 
 from flask import current_app
@@ -24,8 +25,14 @@ def parse_utc(value: str) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
+@lru_cache(maxsize=1)
+def _all_timezones() -> frozenset:
+    # available_timezones() walks the tz database on every call; cache it once per process.
+    return frozenset(available_timezones())
+
+
 def is_valid_timezone(name: str) -> bool:
-    return name in available_timezones()
+    return name in _all_timezones()
 
 
 def local_input_to_utc_iso(value: str, tz_name: str | None = None) -> str:

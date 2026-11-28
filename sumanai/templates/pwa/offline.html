@@ -1,0 +1,24 @@
+{# Standalone on purpose: this page is cached on the device by the service worker, so it
+   must not include anything personal (no header with the user's name or notifications). #}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#3a3dd8">
+  <title>Offline · {{ config.SITE_NAME }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+</head>
+<body>
+  <main>
+    <div class="narrow stack" style="text-align:center; padding: 3rem 0">
+      <p class="logo" style="font-size:1.4rem">Suman<span>AI</span> Academy</p>
+      <p style="font-size: 3rem; margin: 0" aria-hidden="true">📡</p>
+      <h1>You're offline</h1>
+      <p class="muted">Check your connection, then try again. Your progress is saved on the server, so nothing is lost.</p>
+      <div><a class="btn" href="/dashboard/">Try again</a></div>
+    </div>
+  </main>
+</body>
+</html>

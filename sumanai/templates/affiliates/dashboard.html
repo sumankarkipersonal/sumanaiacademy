@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Affiliate dashboard · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="container stack">
+  <h1>Affiliate dashboard</h1>
+  {% if aff.status == 'pending' %}
+    <div class="flash info">Thanks for applying! Your application is being reviewed. You'll get a notification when it's approved.</div>
+  {% elif aff.status in ('rejected', 'suspended') %}
+    <div class="flash warning">Your affiliate account is {{ aff.status }}. <a href="{{ url_for('public.contact') }}">Contact us</a> if you have questions.</div>
+  {% endif %}
+
+  {% if aff.status == 'approved' %}
+  <div class="card stack">
+    <label for="ref-link">Your referral link · {{ aff.commission_percent }}% commission</label>
+    <div class="copy-field">
+      <input id="ref-link" readonly value="{{ base }}/?ref={{ aff.code }}">
+      <button class="btn btn-sm" type="button" data-copy="ref-link" hidden>Copy</button>
+    </div>
+    <details class="small"><summary>Links to individual courses</summary>
+      <ul>{% for c in courses %}<li>{{ c.title }}: <code>{{ base }}{{ url_for('public.course_detail', slug=c.slug) }}?ref={{ aff.code }}</code></li>{% endfor %}</ul>
+    </details>
+  </div>
+  {% endif %}
+
+  <div class="stats">
+    <div class="card stat"><div class="small muted">Clicks</div><div class="n">{{ stats.clicks }}</div><div class="small muted">{{ stats.clicks_30d }} in the last 30 days</div></div>
+    <div class="card stat"><div class="small muted">Sales</div><div class="n">{{ stats.sales }}</div>
+      <div class="small muted">{{ stats.conversion ~ '% conversion' if stats.conversion is not none else '—' }}</div></div>
+    <div class="card stat"><div class="small muted">Pending (refund window)</div><div class="n">{{ stats.pending|cash }}</div></div>
+    <div class="card stat"><div class="small muted">Approved, to be paid</div><div class="n">{{ stats.approved|cash }}</div></div>
+    <div class="card stat"><div class="small muted">Paid to you</div><div class="n">{{ stats.paid|cash }}</div></div>
+  </div>
+
+  <h2>Commissions</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Course</th><th>Commission</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for c in commissions %}
+      <tr><td class="small">{{ c.created_at|localtime('%d %b %Y') }}</td><td>{{ c.course_title }}</td><td>{{ c.amount_pence|cash }}</td>
+        <td><span class="pill {{ {'approved': 'green', 'paid': 'green', 'pending': 'amber', 'void': 'grey'}[c.status] }}">{{ 'refunded' if c.status == 'void' else c.status }}</span></td></tr>
+    {% else %}<tr><td colspan="4" class="muted">No commissions yet. Share your link to get started!</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+
+  <form class="form card" method="post" style="max-width: 560px">{{ csrf() }}
+    <label for="payout_details">Payout details (only the admin sees this)</label>
+    <input id="payout_details" name="payout_details" value="{{ aff.payout_details }}" placeholder="e.g. PayPal: you@example.com">
+    <div><button class="btn btn-ghost btn-sm">Save payout details</button></div>
+  </form>
+</div>
+{% endblock %}

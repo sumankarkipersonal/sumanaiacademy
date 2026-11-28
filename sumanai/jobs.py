@@ -15,7 +15,9 @@ from datetime import timedelta
 from flask import current_app, url_for
 
 from .db import execute, query, transaction
+from .affiliates import approve_due_commissions
 from .lms import assignment_due
+from .marketing import deliver_events, send_cart_reminders, sync_mailchimp
 from .mailer import deliver_pending, send_email
 from .notifications import notify
 from .timeutil import format_local, parse_utc, utcnow, utcnow_iso
@@ -97,9 +99,14 @@ def send_assignment_deadline_alerts(now=None) -> int:
 
 
 def run_all() -> dict:
-    reminders = send_live_class_reminders()
-    deadlines = send_assignment_deadline_alerts()
-    sent, failed = deliver_pending()
-    current_app.logger.info("run-jobs: %s reminders, %s deadline alerts, %s emails sent, %s failed",
-                            reminders, deadlines, sent, failed)
-    return {"reminders_queued": reminders, "deadline_alerts": deadlines, "emails_sent": sent, "emails_failed": failed}
+    result = {
+        "reminders_queued": send_live_class_reminders(),
+        "deadline_alerts": send_assignment_deadline_alerts(),
+        "cart_reminders": send_cart_reminders(),
+        "commissions_approved": approve_due_commissions(),
+        "mailchimp_synced": sync_mailchimp(),
+    }
+    result["crm_delivered"], result["crm_failed"] = deliver_events()
+    result["emails_sent"], result["emails_failed"] = deliver_pending()  # last, so this run's emails go out now
+    current_app.logger.info("run-jobs: %s", result)
+    return result

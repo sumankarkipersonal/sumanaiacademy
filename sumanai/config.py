@@ -49,6 +49,22 @@ class Config:
     MAIL_USE_TLS = _bool("MAIL_USE_TLS", True)
     MAIL_FROM = os.environ.get("MAIL_FROM", "SumanAI Academy <hello@sumanai.academy>")
 
+    # Affiliate programme (Phase 4).
+    AFFILIATE_DEFAULT_PERCENT = int(os.environ.get("AFFILIATE_DEFAULT_PERCENT", "20"))
+    AFFILIATE_COOKIE_DAYS = int(os.environ.get("AFFILIATE_COOKIE_DAYS", "30"))
+    AFFILIATE_HOLD_DAYS = int(os.environ.get("AFFILIATE_HOLD_DAYS", "14"))  # refund window before commission is approved
+
+    # Email marketing (Phase 4). Mailchimp audience sync is optional; blank = off.
+    MAILCHIMP_API_KEY = os.environ.get("MAILCHIMP_API_KEY", "")          # ends in -usNN (data centre)
+    MAILCHIMP_AUDIENCE_ID = os.environ.get("MAILCHIMP_AUDIENCE_ID", "")
+    MAILCHIMP_CLIENT = None  # tests inject a fake client here
+    # CRM / automation webhook (Zapier, HubSpot, Make…). Events are signed with the secret.
+    CRM_WEBHOOK_URL = os.environ.get("CRM_WEBHOOK_URL", "")
+    CRM_WEBHOOK_SECRET = os.environ.get("CRM_WEBHOOK_SECRET", "")
+    CRM_POST = None  # tests inject a fake sender here
+    # Abandoned-checkout reminder: hours after an unfinished checkout (opted-in students only).
+    CART_REMINDER_HOURS = int(os.environ.get("CART_REMINDER_HOURS", "3"))
+
     # How many minutes before a live class the "Join Live Class" button unlocks.
     JOIN_WINDOW_MINUTES = int(os.environ.get("JOIN_WINDOW_MINUTES", "15"))
     PASSWORD_RESET_MAX_AGE = 60 * 60  # seconds

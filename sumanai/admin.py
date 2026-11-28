@@ -8,6 +8,7 @@ from pathlib import Path
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from werkzeug.utils import secure_filename
 
+from .affiliates import void_commission
 from .db import execute, query, seats_taken, transaction
 from .mailer import send_email
 from .notifications import notify
@@ -584,7 +585,10 @@ def order_mark_refunded(order_id):
     if o["status"] in {"paid", "refund_required"}:
         execute("UPDATE orders SET status = 'refunded' WHERE id = ?", (order_id,))
         execute("UPDATE enrollments SET status = 'cancelled' WHERE order_id = ?", (order_id,))
-        flash("Order marked refunded and enrollment cancelled.", "info")
+        previous = void_commission(order_id)
+        flash("Order marked refunded and enrollment cancelled."
+              + (" The affiliate commission was already paid out: recover it manually." if previous == "paid"
+                 else " Its affiliate commission was voided." if previous else ""), "info")
     return redirect(url_for("admin.orders"))
 
 
