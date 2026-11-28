@@ -33,6 +33,7 @@
       {% endfor %}
       <h4>More</h4>
       <ul>
+        <li><a href="{{ url_for('forum.index', slug=course.slug) }}" class="{{ 'current' if forum_page is defined }}"><span class="tick">💬</span> Discussion</a></li>
         <li><a href="{{ url_for('learn.grades', slug=course.slug) }}"><span class="tick">★</span> My grades</a></li>
         {% for cid in cohort_ids %}<li><a href="{{ url_for('student.course', cohort_id=cid) }}"><span class="tick">●</span> Live sessions</a></li>{% endfor %}
       </ul>

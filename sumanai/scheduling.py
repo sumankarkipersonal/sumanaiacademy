@@ -27,7 +27,7 @@ def describe_template(course, tz_name: str | None = None) -> str:
     names = " & ".join(WEEKDAY_PLURALS[d] for d in days)
     start = datetime.strptime(course["tpl_start_time"], "%H:%M")
     end = start + timedelta(minutes=course["tpl_duration_minutes"])
-    fmt = lambda t: t.strftime("%-I:%M %p")
+    fmt = lambda t: t.strftime("%I:%M %p").lstrip("0")  # portable; "%-I" is glibc-only
     if tz_name is None:
         from flask import current_app
         tz_name = current_app.config["DEFAULT_TIMEZONE"]

@@ -1,4 +1,5 @@
 Flask>=3.0,<4
 python-dotenv>=1.0
 Markdown>=3.5
+tzdata>=2024.1  # time-zone database for zoneinfo on Windows (no-op elsewhere)
 gunicorn>=22.0  # production server

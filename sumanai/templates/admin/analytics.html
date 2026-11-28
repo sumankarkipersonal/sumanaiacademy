@@ -1,0 +1,110 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import bar_chart %}
+{% block admin %}
+<div class="stack">
+  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
+    <h1 style="margin:0">Analytics</h1>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('analytics.transactions_csv') }}?range=custom&amp;from={{ start.isoformat() }}&amp;to={{ end.isoformat() }}">⬇ Transactions CSV (this period)</a>
+  </div>
+
+  {# Filters: one row above the charts #}
+  <div class="actions" style="margin:0; justify-content:space-between; align-items:end">
+    <nav class="tabs" aria-label="Period" style="margin:0; border:0">
+      {% for k, label in ranges.items() if k != 'custom' %}
+        <a href="{{ url_for('analytics.admin_analytics', range=k) }}" class="{{ 'active' if k == preset }}">{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <form class="actions" method="get" style="margin:0; align-items:end">
+      <input type="hidden" name="range" value="custom">
+      <div><label for="from" class="small">From</label><input id="from" type="date" name="from" value="{{ start.isoformat() }}"></div>
+      <div><label for="to" class="small">To</label><input id="to" type="date" name="to" value="{{ end.isoformat() }}"></div>
+      <button class="btn btn-ghost {{ 'btn-outline' if preset == 'custom' }}">Custom range</button>
+    </form>
+  </div>
+  <p class="small muted" style="margin:0">Showing {{ start.strftime('%d %b %Y') }} – {{ end.strftime('%d %b %Y') }} (UTC dates).</p>
+
+  <h2>Sales</h2>
+  <div class="stats">
+    <div class="card stat"><div class="small muted">Revenue in period</div><div class="n">{{ sales.revenue|cash }}</div>
+      <div class="small muted">{{ sales.n }} paid order{{ 's' if sales.n != 1 }}{% if sales.discounts %} · {{ sales.discounts|cash }} in coupons{% endif %}</div></div>
+    <div class="card stat"><div class="small muted">Self-paced revenue</div><div class="n">{{ (by_type.self_paced.revenue if by_type.self_paced else 0)|cash }}</div>
+      <div class="small muted">{{ by_type.self_paced.n if by_type.self_paced else 0 }} orders</div></div>
+    <div class="card stat"><div class="small muted">Cohort revenue</div><div class="n">{{ (by_type.cohort.revenue if by_type.cohort else 0)|cash }}</div>
+      <div class="small muted">{{ by_type.cohort.n if by_type.cohort else 0 }} orders</div></div>
+    <div class="card stat"><div class="small muted">Last 24h / 7d / 30d</div>
+      <div><strong>{{ kpi.revenue_today|cash }}</strong> / <strong>{{ kpi.revenue_week|cash }}</strong> / <strong>{{ kpi.revenue_month|cash }}</strong></div>
+      <div class="small muted">All time {{ kpi.revenue_all|cash }}</div></div>
+  </div>
+  {{ bar_chart(revenue_series, "Revenue", money=true) }}
+
+  <div class="grid-2" style="grid-template-columns: 1fr 1fr">
+    <section><h3>Revenue by course</h3>
+      <div class="table-wrap"><table><thead><tr><th>Course</th><th>Orders</th><th>Revenue</th></tr></thead><tbody>
+        {% for r in by_course %}<tr><td>{{ r.title }}<br><span class="small muted">{{ 'Self-paced' if r.course_type == 'self_paced' else 'Cohort' }}</span></td><td>{{ r.n }}</td><td>{{ r.revenue|cash }}</td></tr>
+        {% else %}<tr><td colspan="3" class="muted">No sales in this period.</td></tr>{% endfor %}</tbody></table></div></section>
+    <section><h3>Revenue by cohort</h3>
+      <div class="table-wrap"><table><thead><tr><th>Cohort</th><th>Orders</th><th>Revenue</th></tr></thead><tbody>
+        {% for r in by_cohort %}<tr><td><a href="{{ url_for('admin.cohort_manage', cohort_id=r.id) }}">{{ r.name }}</a></td><td>{{ r.n }}</td><td>{{ r.revenue|cash }}</td></tr>
+        {% else %}<tr><td colspan="3" class="muted">No cohort sales in this period.</td></tr>{% endfor %}</tbody></table></div></section>
+  </div>
+
+  <h2>Students</h2>
+  <div class="stats">
+    <div class="card stat"><div class="small muted">Registered students</div><div class="n">{{ kpi.students }}</div>
+      <div class="small muted">{{ kpi.new_students }} new in period</div></div>
+    <div class="card stat"><div class="small muted">Active (logged in, 30 days)</div><div class="n">{{ kpi.active_30d }}</div>
+      <div class="small muted">{{ (kpi.active_30d * 100 / kpi.students)|round|int if kpi.students else 0 }}% of students</div></div>
+  </div>
+  <div class="grid-2" style="grid-template-columns: 1fr 1fr">
+    {{ bar_chart(enrollment_series, "New enrollments") }}
+    {{ bar_chart(signup_series, "New student accounts") }}
+  </div>
+  <div class="grid-2" style="grid-template-columns: 1fr 1fr">
+    <section><h3>Most popular courses</h3>
+      {% set top = popular[0].students if popular else 1 %}
+      {% for p in popular %}
+        <div class="hbar"><span class="small">{{ p.title }}</span><span class="track"><span style="width: {{ p.students * 100 / top }}%"></span></span><strong class="small">{{ p.students }}</strong></div>
+      {% else %}<p class="muted">No enrollments yet.</p>{% endfor %}</section>
+    <section><h3>Where students are (by time zone)</h3>
+      {% set topz = timezones[0].n if timezones else 1 %}
+      {% for t in timezones %}
+        <div class="hbar"><span class="small">{{ t.timezone }}</span><span class="track"><span style="width: {{ t.n * 100 / topz }}%"></span></span><strong class="small">{{ t.n }}</strong></div>
+      {% else %}<p class="muted">No students yet.</p>{% endfor %}
+      <p class="small muted">Based on the time zone each student chose; a privacy-friendly proxy for location.</p></section>
+  </div>
+
+  <h2>Engagement</h2>
+  <div class="stats">
+    <div class="card stat"><div class="small muted">Avg. self-paced completion</div><div class="n">{{ avg_completion ~ '%' if avg_completion is not none else '—' }}</div></div>
+    <div class="card stat"><div class="small muted">Lessons completed</div><div class="n">{{ lessons_done }}</div><div class="small muted">in period</div></div>
+    <div class="card stat"><div class="small muted">Quiz pass rate</div><div class="n">{{ (quiz.passed * 100 / quiz.n)|round|int ~ '%' if quiz.n else '—' }}</div>
+      <div class="small muted">{{ quiz.n }} attempts · avg {{ quiz.avg_pct|round|int if quiz.avg_pct is not none else '—' }}%</div></div>
+    <div class="card stat"><div class="small muted">Assignments on time</div><div class="n">{{ ((subs.n - subs.late) * 100 / subs.n)|round|int ~ '%' if subs.n else '—' }}</div>
+      <div class="small muted">{{ subs.n }} submitted · {{ subs.graded }} graded</div></div>
+    <div class="card stat"><div class="small muted">Community</div><div class="n">{{ community.posts }}</div>
+      <div class="small muted">forum posts ({{ community.threads }} new threads) · {{ community.comments }} comments · {{ community.student_posts }} student posts</div></div>
+  </div>
+  <h3>Self-paced courses</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Course</th><th>Students</th><th>Avg. progress</th><th>Completed</th><th>Certificates</th></tr></thead>
+    <tbody>{% for s in self_paced %}
+      <tr><td><a href="{{ url_for('admin_lms.course_students', course_id=s.course.id) }}">{{ s.course.title }}</a></td><td>{{ s.students }}</td>
+        <td style="min-width:140px">{% if s.avg is not none %}<div class="progress"><span style="width: {{ s.avg }}%"></span></div><span class="small muted">{{ s.avg }}%</span>{% else %}—{% endif %}</td>
+        <td>{{ s.completed }}</td><td>{{ s.certificates }}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">No self-paced courses.</td></tr>{% endfor %}</tbody>
+  </table></div>
+
+  <h2>Cohort performance</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Cohort</th><th>Seats</th><th>Avg. lesson progress</th><th>Avg. best quiz score</th><th>Submissions</th><th>Sessions held</th></tr></thead>
+    <tbody>{% for c in cohorts %}
+      <tr><td><a href="{{ url_for('admin.cohort_manage', cohort_id=c.c.id) }}">{{ c.c.name }}</a><br><span class="small muted">{{ c.c.start_date|nicedate }}</span></td>
+        <td>{{ c.seats }}/{{ c.c.capacity }}<br><span class="small muted">{{ c.fill }}% full</span></td>
+        <td>{{ c.progress ~ '%' if c.progress is not none else '—' }}</td>
+        <td>{{ c.quiz ~ '%' if c.quiz is not none else '—' }}</td>
+        <td>{{ c.subs }}{% if c.late %} <span class="small muted">({{ c.late }} late)</span>{% endif %}</td>
+        <td>{{ c.sessions.done }}/{{ c.sessions.total }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">No cohorts yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

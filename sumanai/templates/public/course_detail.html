@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf, availability_pill %}
+{% macro coupon_field(key) %}
+  <details class="small"><summary>Have a coupon code?</summary>
+    <label class="small" for="coupon-{{ key }}" style="margin-top:.4rem">Coupon code</label>
+    <input id="coupon-{{ key }}" name="coupon" autocomplete="off" maxlength="32" style="text-transform: uppercase"></details>
+{% endmacro %}
 {% block title %}{{ course.title }} · {{ config.SITE_NAME }}{% endblock %}
 {% block meta_description %}{{ course.summary }}{% endblock %}
 {% block content %}
@@ -61,8 +66,9 @@
           {% if enrolled_self_paced %}
             <a class="btn btn-success" href="{{ url_for('learn.overview', slug=course.slug) }}">You're enrolled — continue learning</a>
           {% else %}
-            <form method="post" action="{{ url_for('payments.enroll_self_paced', course_id=course.id) }}">{{ csrf() }}
-              <button class="btn" type="submit">Enroll Now</button></form>
+            <form class="stack" method="post" action="{{ url_for('payments.enroll_self_paced', course_id=course.id) }}">{{ csrf() }}
+              {{ coupon_field('sp') }}
+              <div><button class="btn" type="submit">Enroll Now</button></div></form>
             {% if not g.user %}<p class="small muted">You'll be asked to log in or register first.</p>{% endif %}
           {% endif %}
         </div>
@@ -82,8 +88,9 @@
             {% if item.enrolled %}
               <a class="btn btn-success" href="{{ url_for('student.course', cohort_id=c.id) }}">You're enrolled — go to course</a>
             {% elif av.can_enroll %}
-              <form method="post" action="{{ url_for('payments.enroll', cohort_id=c.id) }}">{{ csrf() }}
-                <button class="btn" type="submit">{{ av.cta_label }}</button></form>
+              <form class="stack" method="post" action="{{ url_for('payments.enroll', cohort_id=c.id) }}">{{ csrf() }}
+                {{ coupon_field(c.id) }}
+                <div><button class="btn" type="submit">{{ av.cta_label }}</button></div></form>
               {% if not g.user %}<p class="small muted">You'll be asked to log in or register first.</p>{% endif %}
             {% elif av.state == 'full' %}
               <button class="btn" disabled>Sold Out</button>

@@ -24,6 +24,27 @@
         {% if g.user %}
           {% if g.user.role == 'admin' %}<a href="{{ url_for('admin.index') }}">Admin</a>{% endif %}
           <a href="{{ url_for('student.dashboard') }}">My Courses</a>
+          <details class="bell">
+            <summary aria-label="Notifications{% if unread_notifications %}, {{ unread_notifications }} unread{% endif %}">
+              <span aria-hidden="true">🔔</span>{% if unread_notifications %}<span class="badge">{{ unread_notifications if unread_notifications < 100 else '99+' }}</span>{% endif %}
+            </summary>
+            <div class="bell-menu card">
+              <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
+                <strong>Notifications</strong>
+                {% if unread_notifications %}
+                <form class="inline" method="post" action="{{ url_for('notifications.read_all') }}">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+                  <button class="link-btn small">Mark all read</button></form>{% endif %}
+              </div>
+              <ul class="note-list">
+                {% for n in recent_notifications %}
+                  <li class="{{ 'unread' if not n.is_read }}"><a href="{{ url_for('notifications.open_one', notification_id=n.id) }}">
+                    <span class="note-title">{{ n.title }}</span><span class="small muted">{{ n.created_at|localtime('%d %b, %H:%M') }}</span></a></li>
+                {% else %}<li class="small muted">You're all caught up.</li>{% endfor %}
+              </ul>
+              <a class="small" href="{{ url_for('notifications.index') }}">See all notifications →</a>
+            </div>
+          </details>
           <a href="{{ url_for('student.profile') }}">{{ g.user.first_name }}</a>
           <form class="inline" method="post" action="{{ url_for('auth.logout') }}">
             <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
@@ -36,6 +57,15 @@
       </div>
     </div>
   </header>
+
+  {% for n in site_notices %}
+    <div class="site-notice {{ n.style }}" data-notice="{{ n.id }}" role="region" aria-label="Site notice">
+      <div class="container">
+        <span>{{ n.message }}{% if n.link_url %} <a href="{{ n.link_url }}">{{ n.link_text or 'Learn more' }} →</a>{% endif %}</span>
+        <button class="link-btn" type="button" data-dismiss-notice hidden aria-label="Dismiss notice">✕</button>
+      </div>
+    </div>
+  {% endfor %}
 
   <main>
     <div class="container">

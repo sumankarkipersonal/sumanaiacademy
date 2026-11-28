@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}My progress · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="container stack">
+  <p class="small"><a href="{{ url_for('student.dashboard') }}">← My Courses</a></p>
+  <h1>My progress</h1>
+  <div class="stats">
+    <div class="card stat"><div class="small muted">Courses</div><div class="n">{{ summary.enrolled }}</div>
+      <div class="small muted">{{ summary.completed }} completed · {{ summary.in_progress }} in progress</div></div>
+    <div class="card stat"><div class="small muted">Lessons completed</div><div class="n">{{ summary.lessons }}</div></div>
+    <div class="card stat"><div class="small muted">Average quiz score</div><div class="n">{{ summary.quiz_avg ~ '%' if summary.quiz_avg is not none else '—' }}</div>
+      <div class="small muted">best attempt per quiz</div></div>
+    <div class="card stat"><div class="small muted">Average assignment grade</div><div class="n">{{ summary.grade_avg ~ '%' if summary.grade_avg is not none else '—' }}</div>
+      <div class="small muted">{{ summary.on_time }} on time · {{ summary.late }} late</div></div>
+    <div class="card stat"><div class="small muted">Certificates</div><div class="n">{{ summary.certificates }}</div></div>
+    <div class="card stat"><div class="small muted">Community</div><div class="n">{{ summary.forum_posts }}</div>
+      <div class="small muted">forum posts · {{ summary.blog_posts }} published blog post{{ 's' if summary.blog_posts != 1 }}</div></div>
+  </div>
+
+  <h2>Courses</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Course</th><th>Lessons</th><th>Quizzes passed</th><th>Assignments graded</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for item in courses %}{% set s = item.status %}
+      <tr><td><a href="{{ url_for('learn.overview', slug=item.course.slug) }}">{{ item.course.title }}</a></td>
+        <td style="min-width:150px">{% if s.lessons_total %}<div class="progress"><span style="width: {{ s.pct }}%"></span></div>
+          <span class="small muted">{{ s.pct }}% ({{ s.lessons_done }}/{{ s.lessons_total }})</span>{% else %}—{% endif %}</td>
+        <td>{{ s.quizzes_passed }}/{{ s.quizzes_total }}</td>
+        <td>{{ s.assignments_graded }}/{{ s.assignments_total }}</td>
+        <td>{% if item.certificate %}<a class="pill green" href="{{ url_for('certificates.view', code=item.certificate.code) }}">🎓 Certificate</a>
+          {% elif item.state == 'completed' %}<a class="pill green" href="{{ url_for('learn.overview', slug=item.course.slug) }}#certificate">Completed: claim certificate</a>
+          {% elif item.state == 'in_progress' %}<span class="pill amber">In progress</span>
+          {% else %}<span class="pill grey">Not started</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">You're not enrolled in any courses yet. <a href="{{ url_for('public.courses') }}">Browse courses</a>.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+
+  <div class="grid-2" style="grid-template-columns: 1fr 1fr">
+    <section>
+      <h2>Quiz performance</h2>
+      {% for q in quizzes %}
+        <div class="hbar"><span class="small"><a href="{{ url_for('learn.quiz', slug=q.slug, quiz_id=q.id) }}">{{ q.title }}</a><br><span class="muted">{{ q.course_title }} · {{ q.attempts }} attempt{{ 's' if q.attempts != 1 }}</span></span>
+          <span class="track" role="img" aria-label="Best score {{ q.best|round|int }}%"><span style="width: {{ q.best }}%"></span></span>
+          <strong class="small">{{ q.best|round|int }}%{{ ' ✓' if q.passed }}</strong></div>
+      {% else %}<p class="muted">No quiz attempts yet.</p>{% endfor %}
+    </section>
+    <section>
+      <h2>Assignments</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Assignment</th><th>Submitted</th><th>Grade</th></tr></thead>
+        <tbody>
+        {% for s in subs %}
+          <tr><td><a href="{{ url_for('learn.assignment', slug=s.slug, assignment_id=s.assignment_id) }}">{{ s.title }}</a><br><span class="small muted">{{ s.course_title }}</span></td>
+            <td class="small">{{ s.submitted_at|localtime('%d %b %Y') }}<br>{% if s.is_late %}<span class="pill amber">Late</span>{% else %}<span class="pill green">On time</span>{% endif %}</td>
+            <td>{% if s.grade is not none %}<strong>{{ s.grade }}/{{ s.max_points }}</strong>{% else %}<span class="pill grey">Awaiting grade</span>{% endif %}</td></tr>
+        {% else %}<tr><td colspan="3" class="muted">No submissions yet.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+</div>
+{% endblock %}

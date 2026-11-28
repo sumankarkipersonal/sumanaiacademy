@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Certificate · {{ cert.first_name }} {{ cert.last_name }} · {{ config.SITE_NAME }}{% endblock %}
+{% block meta_description %}Certificate of completion for {{ cert.course_title }}, issued by {{ config.SITE_NAME }}.{% endblock %}
+{% block content %}
+<div class="container stack">
+  <div class="actions no-print" style="margin:0; justify-content:space-between; align-items:center">
+    <span class="pill green">✓ Verified certificate</span>
+    <button class="btn btn-sm" type="button" data-print hidden>Print / Save as PDF</button>
+  </div>
+  <section class="certificate stack" aria-label="Certificate of completion">
+    <p class="eyebrow" style="color: var(--brand); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin:0">Suman<span>AI</span> Academy</p>
+    <h1>Certificate of Completion</h1>
+    <p class="muted" style="margin:0">This certifies that</p>
+    <p class="name">{{ cert.first_name }} {{ cert.last_name }}</p>
+    <p style="margin:0">has successfully completed the {{ 'self-paced course' if cert.course_type == 'self_paced' else 'live cohort course' }}</p>
+    <h2 style="margin:.5rem 0 1.5rem">{{ cert.course_title }}</h2>
+    <div class="row" style="max-width: 560px; margin: 0 auto; text-align:center">
+      <div><strong>{{ config.INSTRUCTOR_NAME }}</strong><br><span class="small muted">Instructor</span></div>
+      <div><strong>{{ cert.issued_at|localtime('%d %B %Y') }}</strong><br><span class="small muted">Date issued</span></div>
+    </div>
+    <p class="small muted" style="margin-top:2rem">Certificate ID <strong>{{ cert.code }}</strong> · Verify at {{ verify_url }}</p>
+  </section>
+</div>
+{% endblock %}

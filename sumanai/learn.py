@@ -53,7 +53,10 @@ def overview(slug):
         marks = ",".join("?" * len(ctx["cohort_ids"]))
         next_session = query(f"SELECT * FROM live_sessions WHERE cohort_id IN ({marks}) AND status = 'scheduled' "
                              "AND ends_at >= ? ORDER BY starts_at LIMIT 1", (*ctx["cohort_ids"], utcnow_iso()), one=True)
-    return render_template("learn/overview.html", next_lesson=next_lesson, next_session=next_session, **ctx)
+    from .certificates import certificate_for, completion  # local import: certificates imports lms helpers
+    return render_template("learn/overview.html", next_lesson=next_lesson, next_session=next_session,
+                           completion=completion(g.user["id"], course["id"]),
+                           certificate=certificate_for(g.user["id"], course["id"]), **ctx)
 
 
 @bp.get("/<slug>/lessons/<int:lesson_id>")

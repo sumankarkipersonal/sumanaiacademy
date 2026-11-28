@@ -1,17 +1,65 @@
 {% extends "base.html" %}
+{% from "_macros.html" import csrf %}
 {% block title %}{{ post.title }} · {{ config.SITE_NAME }}{% endblock %}
 {% block meta_description %}{{ post.excerpt }}{% endblock %}
+{% macro comment_item(c, reply_to=none) %}
+  <article class="post {{ 'staff' if c.role == 'admin' }}" id="comment-{{ c.id }}">
+    <div class="post-head">
+      <strong>{{ c.first_name }} {{ c.last_name }}</strong>
+      {% if c.role == 'admin' %}<span class="pill green">Instructor</span>{% elif c.user_id == post.author_id %}<span class="pill">Author</span>{% endif %}
+      <span class="small muted">{{ c.created_at|localtime('%d %b %Y, %H:%M') }}</span>
+      {% if c.status == 'pending' %}<span class="pill amber">Awaiting approval</span>{% endif %}
+      {% if g.user and (g.user.id == c.user_id or g.user.role == 'admin') %}
+        <form class="inline" method="post" action="{{ url_for('blog.delete_comment', comment_id=c.id) }}" data-confirm="Delete this comment?">{{ csrf() }}
+          <button class="link-btn small">delete</button></form>{% endif %}
+    </div>
+    <p style="margin:.3rem 0; white-space: pre-line">{{ c.body }}</p>
+    {% if reply_to and g.user and comments_enabled and c.status == 'approved' %}
+      <details class="edit"><summary>Reply</summary>
+        <form class="form" method="post" action="{{ url_for('blog.comment', slug=post.slug) }}">{{ csrf() }}
+          <input type="hidden" name="parent_id" value="{{ reply_to }}">
+          <textarea name="body" required maxlength="3000" aria-label="Your reply" style="min-height:80px"></textarea>
+          <div><button class="btn btn-sm">Post reply</button></div>
+        </form></details>
+    {% endif %}
+  </article>
+{% endmacro %}
 {% block content %}
 <div class="container">
   <article class="prose stack" style="margin: 0 auto">
     <p class="small"><a href="{{ url_for('blog.index') }}">← All posts</a></p>
-    {% if post.status != 'published' %}<div class="flash warning">Draft — only admins can see this.</div>{% endif %}
+    {% if post.status != 'published' %}<div class="flash warning">{{ {'draft': 'Draft', 'pending': 'Pending review', 'rejected': 'Changes requested'}[post.status] }}: not visible to the public yet.</div>{% endif %}
     <h1>{{ post.title }}</h1>
-    <p class="post-meta">By {{ post.first_name }} {{ post.last_name }}{% if post.published_at %} · {{ post.published_at|localtime('%d %b %Y') }}{% endif %}
+    <p class="post-meta">By {{ post.first_name }} {{ post.last_name }}{% if post.author_role == 'student' %} <span class="pill grey">Student</span>{% elif post.author_role == 'admin' %} <span class="pill grey">Instructor</span>{% endif %}
+      {% if post.published_at %} · {{ post.published_at|localtime('%d %b %Y') }}{% endif %}
       {% if post.category %} · <a href="{{ url_for('blog.index', category=post.category) }}">{{ post.category }}</a>{% endif %}</p>
     {{ body }}
     {% if tags %}<p>{% for t in tags %}<a class="pill" href="{{ url_for('blog.index', tag=t) }}">{{ t }}</a> {% endfor %}</p>{% endif %}
     <div class="card"><strong>Want to learn this live?</strong> <a href="{{ url_for('public.courses') }}">See upcoming courses →</a></div>
+
+    {% if post.status == 'published' %}
+    <section id="comments" class="stack">
+      <h2>Comments{% if comment_count %} ({{ comment_count }}){% endif %}</h2>
+      {% for t in comments %}
+        <div class="stack">
+          {{ comment_item(t.c, reply_to=t.c.id) }}
+          {% if t.replies %}<div class="replies stack">{% for r in t.replies %}{{ comment_item(r) }}{% endfor %}</div>{% endif %}
+        </div>
+      {% else %}<p class="muted">No comments yet.</p>{% endfor %}
+      {% if not comments_enabled %}
+        <p class="small muted">Comments are closed.</p>
+      {% elif g.user %}
+        <form class="form card" method="post" action="{{ url_for('blog.comment', slug=post.slug) }}">{{ csrf() }}
+          <label for="comment-body">Leave a comment</label>
+          <textarea id="comment-body" name="body" required maxlength="3000"></textarea>
+          <div><button class="btn">Post comment</button></div>
+        </form>
+      {% else %}
+        <p><a href="{{ url_for('auth.login', next=request.path) }}">Log in</a> or <a href="{{ url_for('auth.register') }}">register</a> to join the conversation.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
     {% if more %}
       <h2>More posts</h2>
       <ul>{% for m in more %}<li><a href="{{ url_for('blog.post', slug=m.slug) }}">{{ m.title }}</a></li>{% endfor %}</ul>

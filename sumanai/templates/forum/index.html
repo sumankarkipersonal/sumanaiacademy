@@ -1,0 +1,41 @@
+{% extends "learn/_player.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block page_title %}Discussion{% endblock %}
+{% block player %}
+<h1>Discussion</h1>
+<p class="muted">Ask questions, share solutions and help each other. Suman joins in too.</p>
+
+<form class="row" method="get" role="search">
+  <div><label for="q">Search discussions</label><input id="q" name="q" value="{{ q }}"></div>
+  <div><label for="lesson">Lesson</label>
+    <select id="lesson" name="lesson"><option value="">All topics</option>
+      {% for l in lessons %}<option value="{{ l.id }}" {{ 'selected' if l.id == lesson_id }}>{{ l.title }}</option>{% endfor %}</select></div>
+  <div><button class="btn btn-ghost">Filter</button></div>
+</form>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Topic</th><th>Started by</th><th>Replies</th><th>Last activity</th></tr></thead>
+  <tbody>
+  {% for t in threads %}
+    <tr><td>{% if t.is_pinned %}<span class="pill">Pinned</span> {% endif %}{% if t.is_locked %}<span class="pill grey">Locked</span> {% endif %}
+        <a href="{{ url_for('forum.thread', slug=course.slug, thread_id=t.id) }}"><strong>{{ t.title }}</strong></a>
+        {% if t.lesson_title %}<br><span class="small muted">Lesson: {{ t.lesson_title }}</span>{% endif %}</td>
+      <td>{{ t.first_name }} {{ t.last_name[:1] }}.{% if t.role == 'admin' %} <span class="pill green">Instructor</span>{% endif %}</td>
+      <td>{{ t.replies }}</td>
+      <td class="small">{{ t.last_post_at|localtime('%d %b, %H:%M') }}</td></tr>
+  {% else %}
+    <tr><td colspan="4" class="muted">No discussions yet{{ ' matching your filter' if q or lesson_id }}. Start the first one below!</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+
+<form class="form card" method="post" action="{{ url_for('forum.new_thread', slug=course.slug) }}" id="new" novalidate>{{ csrf() }}
+  <h2 style="margin:0">Start a discussion</h2>
+  {{ field("title", "Title", form, errors, attrs='maxlength="200" placeholder="e.g. Why does df.groupby return a DataFrameGroupBy?"') }}
+  <div><label for="lesson_id">Related lesson (optional)</label>
+    <select id="lesson_id" name="lesson_id"><option value="">General</option>
+      {% for l in lessons %}<option value="{{ l.id }}" {{ 'selected' if (form.get('lesson_id')|int(0)) == l.id or (not form and l.id == lesson_id) }}>{{ l.title }}</option>{% endfor %}</select></div>
+  {{ field("body", "Message (Markdown: `code`, ```code blocks```, **bold**)", form, errors, type="textarea") }}
+  <div><button class="btn">Post discussion</button></div>
+</form>
+{% endblock %}

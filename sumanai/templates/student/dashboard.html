@@ -2,7 +2,13 @@
 {% block title %}My Courses · {{ config.SITE_NAME }}{% endblock %}
 {% block content %}
 <div class="container stack">
-  <h1>My Courses</h1>
+  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
+    <h1 style="margin:0">My Courses</h1>
+    <div class="actions" style="margin:0">
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('analytics.my_progress') }}">📈 My progress</a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('myblog.index') }}">✍️ My blog posts</a>
+    </div>
+  </div>
   {% if courses %}
     <div class="grid">
       {% for item in courses %}

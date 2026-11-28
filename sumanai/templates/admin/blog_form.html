@@ -3,7 +3,35 @@
 {% block admin %}
 <div class="stack">
   <p class="small"><a href="{{ url_for('admin_lms.blog_list') }}">← All posts</a></p>
-  <h1>{{ 'Edit post' if post else 'New post' }} {% if post %}<span class="pill {{ 'green' if post.status == 'published' else 'grey' }}">{{ post.status }}</span>{% endif %}</h1>
+  <h1>{{ 'Edit post' if post else 'New post' }} {% if post %}<span class="pill {{ {'published': 'green', 'pending': 'amber', 'rejected': 'red'}.get(post.status, 'grey') }}">{{ post.status }}</span>{% endif %}</h1>
+  {% if author and author.id != g.user.id %}
+    <p class="muted" style="margin:0">By <strong>{{ author.first_name }} {{ author.last_name }}</strong> ({{ author.email }}){% if post.submitted_at %} · submitted {{ post.submitted_at|localtime }}{% endif %}</p>
+  {% endif %}
+  {% if post and post.status == 'pending' %}
+    <div class="card stack" id="review" style="border-color: var(--warn)">
+      <h2 style="margin:0">Review this post</h2>
+      <p class="small muted" style="margin:0">Approve to publish it now, or request changes with a private note to the author. You can also edit the text below before approving.</p>
+      <form class="form" method="post" action="{{ url_for('admin_community.blog_review', post_id=post.id) }}">{{ csrf() }}
+        <label for="feedback">Note to the author (required when requesting changes)</label>
+        <textarea id="feedback" name="feedback" style="min-height:80px"></textarea>
+        <div class="actions" style="margin:0">
+          <button class="btn btn-success" name="decision" value="approve">Approve &amp; publish</button>
+          <button class="btn btn-danger" name="decision" value="reject">Request changes</button>
+        </div>
+      </form>
+    </div>
+  {% elif post and post.status == 'rejected' and post.review_feedback %}
+    <div class="flash warning">Changes requested: {{ post.review_feedback }}</div>
+  {% endif %}
+  {% if post and post.status == 'published' %}
+    <div class="actions" style="margin:0">
+      <form method="post" action="{{ url_for('admin_community.blog_feature', post_id=post.id) }}">{{ csrf() }}
+        <button class="btn btn-ghost btn-sm">{{ '★ Featured: unfeature' if post.is_featured else '☆ Feature on blog & homepage' }}</button></form>
+      {% if author and author.id != g.user.id %}
+      <form method="post" action="{{ url_for('admin_community.blog_review', post_id=post.id) }}">{{ csrf() }}
+        <button class="btn btn-ghost btn-sm" name="decision" value="unpublish">Unpublish</button></form>{% endif %}
+    </div>
+  {% endif %}
   <div class="grid-2" style="grid-template-columns: 1fr 1fr">
     <form class="form card" method="post" novalidate>{{ csrf() }}
       {{ field("title", "Title", form, errors) }}

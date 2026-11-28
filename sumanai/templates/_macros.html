@@ -12,6 +12,33 @@
 </div>
 {% endmacro %}
 
+{# Single-series bar chart. `chart` comes from analytics.bar_chart; `money` formats pence. #}
+{% macro bar_chart(chart, title, money=false) %}
+<figure class="chart card">
+  <figcaption><strong>{{ title }}</strong>
+    <span class="small muted"> · by {{ chart.grain }} · total {{ (chart.total|cash) if money else chart.total }}</span></figcaption>
+  <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-label="{{ title }} chart; full data in the table below">
+    {% for gl in chart.grid %}
+      <line class="grid" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ gl.y }}" y2="{{ gl.y }}"></line>
+      <text class="axis" x="{{ chart.left - 8 }}" y="{{ gl.y + 4 }}" text-anchor="end">{{ (gl.value|int)|cash if money else (gl.value|round(1)|string).replace('.0', '') }}</text>
+    {% endfor %}
+    {% for b in chart.bars %}
+      <g class="bar">
+        <rect class="hit" x="{{ b.hit_x }}" y="0" width="{{ b.hit_w }}" height="{{ chart.baseline }}"></rect>
+        {% if b.path %}<path d="{{ b.path }}"></path>{% endif %}
+        <title>{{ b.label }}: {{ b.value|cash if money else b.value }}</title>
+        {% if b.is_peak %}<text class="peak" x="{{ b.cx }}" y="{{ b.y - 5 }}" text-anchor="middle">{{ b.value|cash if money else b.value }}</text>{% endif %}
+        {% if b.show_label %}<text class="axis" x="{{ b.cx }}" y="{{ chart.label_y }}" text-anchor="middle">{{ b.label }}</text>{% endif %}
+      </g>
+    {% endfor %}
+  </svg>
+  <details class="small"><summary>Show as table</summary>
+    <div class="table-wrap"><table><thead><tr><th>Period</th><th>{{ title }}</th></tr></thead><tbody>
+      {% for p in chart.points %}<tr><td>{{ p.label }}</td><td>{{ p.value|cash if money else p.value }}</td></tr>{% endfor %}
+    </tbody></table></div></details>
+</figure>
+{% endmacro %}
+
 {% macro availability_pill(av) %}
   {% if av.state == 'open' %}
     <span class="pill green">Open for enrollment</span>

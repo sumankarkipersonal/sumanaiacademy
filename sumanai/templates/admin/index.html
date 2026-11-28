@@ -8,6 +8,9 @@
     <div class="card stat"><div class="small muted">Revenue (paid)</div><div class="n">{{ stats.revenue_pence|money if stats.revenue_pence else '£0' }}</div></div>
     <div class="card stat"><div class="small muted">Unread messages</div><div class="n"><a href="{{ url_for('admin.messages') }}">{{ stats.unread }}</a></div></div>
   </div>
+  <p class="small"><a href="{{ url_for('analytics.admin_analytics') }}">Open full analytics: sales, engagement and cohort performance →</a></p>
+  {% if stats.posts_to_review %}<div class="flash info">{{ stats.posts_to_review }} student blog post(s) waiting for review. <a href="{{ url_for('admin_lms.blog_list', status='pending') }}">Review posts</a>.</div>{% endif %}
+  {% if stats.comments_to_review %}<div class="flash info">{{ stats.comments_to_review }} comment(s) waiting for approval. <a href="{{ url_for('admin_community.comments') }}">Moderate comments</a>.</div>{% endif %}
   {% if stats.to_grade %}<div class="flash info">{{ stats.to_grade }} assignment submission(s) waiting to be graded. Open a course → Grade submissions.</div>{% endif %}
   {% if stats.email_backlog and config.MAIL_SERVER %}<div class="flash warning">{{ stats.email_backlog }} email(s) waiting to send. Is the <code>run-jobs</code> schedule running? <a href="{{ url_for('admin.outbox') }}">Email log</a></div>{% endif %}
   {% if stats.refunds %}<div class="flash warning">{{ stats.refunds }} order(s) need a refund. <a href="{{ url_for('admin.orders') }}">Review orders</a>.</div>{% endif %}

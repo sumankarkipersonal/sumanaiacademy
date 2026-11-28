@@ -17,7 +17,8 @@ import urllib.request
 
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 
-from .db import execute, is_enrolled, query
+from .coupons import check_coupon
+from .db import execute, is_enrolled, query, transaction
 from .enrollment import cohort_availability, find_enrollment, fulfil_order
 from .security import login_required
 from .timeutil import utcnow_iso
@@ -118,14 +119,24 @@ def order_destination(order) -> str:
 
 def _checkout(course, cohort, price_pence: int, back_url: str):
     gateway = get_gateway()
-    order_id = execute(
-        "INSERT INTO orders (user_id, course_id, cohort_id, amount_pence, currency, gateway, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (g.user["id"], course["id"], cohort["id"] if cohort else None, price_pence,
-         current_app.config["CURRENCY"], gateway.name, utcnow_iso()),
-    )
+    code = request.form.get("coupon", "").strip()
+    # The coupon check and the order insert share one write transaction, so two
+    # checkouts can't both take a coupon's last remaining use.
+    with transaction():
+        coupon, discount = None, 0
+        if code:
+            coupon, discount, error = check_coupon(code, g.user["id"], course["id"], price_pence)
+            if error:
+                flash(error, "error")
+                return redirect(back_url)
+        order_id = execute(
+            "INSERT INTO orders (user_id, course_id, cohort_id, amount_pence, currency, gateway, coupon_id, discount_pence, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (g.user["id"], course["id"], cohort["id"] if cohort else None, price_pence - discount,
+             current_app.config["CURRENCY"], gateway.name, coupon["id"] if coupon else None, discount, utcnow_iso()),
+        )
     order = query("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
-    if price_pence == 0:  # free: no gateway round-trip
+    if order["amount_pence"] == 0:  # free (or 100% off): no gateway round-trip
         fulfil_order(order_id)
         flash("You're enrolled!", "success")
         return redirect(order_destination(order))

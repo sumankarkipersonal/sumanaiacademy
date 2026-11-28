@@ -10,6 +10,7 @@ from werkzeug.utils import secure_filename
 
 from .db import execute, query, seats_taken, transaction
 from .mailer import send_email
+from .notifications import notify
 from .security import admin_required
 from .lms import video_embed_url
 from .scheduling import WEEKDAY_NAMES, describe_template, generate_occurrences, parse_weekdays
@@ -57,6 +58,8 @@ def index():
         "refunds": query("SELECT COUNT(*) n FROM orders WHERE status = 'refund_required'", one=True)["n"],
         "to_grade": query("SELECT COUNT(*) n FROM submissions WHERE grade IS NULL", one=True)["n"],
         "email_backlog": query("SELECT COUNT(*) n FROM outbox WHERE sent_at IS NULL", one=True)["n"],
+        "posts_to_review": query("SELECT COUNT(*) n FROM blog_posts WHERE status = 'pending'", one=True)["n"],
+        "comments_to_review": query("SELECT COUNT(*) n FROM blog_comments WHERE status = 'pending'", one=True)["n"],
     }
     upcoming = query(
         "SELECT s.*, ch.name AS cohort_name FROM live_sessions s JOIN cohorts ch ON ch.id = s.cohort_id "
@@ -474,9 +477,13 @@ def session_update(session_id):
                 client.update_meeting(s["zoom_meeting_id"], values[0], values[2], minutes, values[1])
             except ZoomError as exc:
                 flash(f"Saved, but the Zoom meeting couldn't be moved: {exc}", "warning")
-        if moved and request.form.get("notify"):
+        if moved:
             _notify_cohort(s["cohort_id"], f"Schedule change: {values[0]}",
-                           f"The live session \"{values[0]}\" has been rescheduled. Check My Courses for the new time.")
+                           f"The live session \"{values[0]}\" has been rescheduled. Check My Courses for the new time.",
+                           email=bool(request.form.get("notify")))
+        if values[5] and values[5] != s["recording_url"]:
+            _notify_cohort(s["cohort_id"], f"Recording available: {values[0]}",
+                           f"The recording of \"{values[0]}\" is now available in your Live sessions list.", email=False)
         flash("Session updated.", "success")
     return redirect(url_for("admin.cohort_manage", cohort_id=s["cohort_id"]) + "#sessions")
 
@@ -487,9 +494,10 @@ def session_cancel(session_id):
     s = _get_or_404("SELECT * FROM live_sessions WHERE id = ?", (session_id,))
     new_status = "scheduled" if s["status"] == "cancelled" else "cancelled"
     execute("UPDATE live_sessions SET status = ? WHERE id = ?", (new_status, session_id))
-    if new_status == "cancelled" and request.form.get("notify"):
+    if new_status == "cancelled":
         _notify_cohort(s["cohort_id"], f"Cancelled: {s['title']}",
-                       f"The live session \"{s['title']}\" has been cancelled. We'll share catch-up details soon.")
+                       f"The live session \"{s['title']}\" has been cancelled. We'll share catch-up details soon.",
+                       email=bool(request.form.get("notify")))
     flash(f"Session {'cancelled' if new_status == 'cancelled' else 'restored'}.", "info")
     return redirect(url_for("admin.cohort_manage", cohort_id=s["cohort_id"]) + "#sessions")
 
@@ -502,10 +510,14 @@ def session_delete(session_id):
     return redirect(url_for("admin.cohort_manage", cohort_id=s["cohort_id"]) + "#sessions")
 
 
-def _notify_cohort(cohort_id: int, subject: str, body: str) -> None:
-    for u in query("SELECT u.email, u.first_name FROM enrollments e JOIN users u ON u.id = e.user_id "
-                   "WHERE e.cohort_id = ? AND e.status = 'active'", (cohort_id,)):
-        send_email(u["email"], subject, f"Hi {u['first_name']},\n\n{body}\n\nSuman")
+def _notify_cohort(cohort_id: int, subject: str, body: str, email: bool = True) -> None:
+    """In-app notification for every active student in the cohort; email too when asked."""
+    students = query("SELECT u.id, u.email, u.first_name FROM enrollments e JOIN users u ON u.id = e.user_id "
+                     "WHERE e.cohort_id = ? AND e.status = 'active'", (cohort_id,))
+    notify([u["id"] for u in students], "schedule", subject, body, url_for("student.course", cohort_id=cohort_id))
+    if email:
+        for u in students:
+            send_email(u["email"], subject, f"Hi {u['first_name']},\n\n{body}\n\nSuman")
 
 
 # --- Enrollments --------------------------------------------------------------------
@@ -553,10 +565,16 @@ def enrollment_toggle(enrollment_id):
 @bp.get("/orders")
 @admin_required
 def orders():
-    rows = query("SELECT o.*, u.email, COALESCE(ch.name, c.title) AS cohort_name FROM orders o "
-                 "JOIN users u ON u.id = o.user_id JOIN courses c ON c.id = o.course_id "
-                 "LEFT JOIN cohorts ch ON ch.id = o.cohort_id ORDER BY o.created_at DESC LIMIT 500")
-    return render_template("admin/orders.html", orders=rows)
+    status = request.args.get("status", "")
+    sql = ("SELECT o.*, u.email, COALESCE(ch.name, c.title) AS cohort_name, cp.code AS coupon_code FROM orders o "
+           "JOIN users u ON u.id = o.user_id JOIN courses c ON c.id = o.course_id "
+           "LEFT JOIN cohorts ch ON ch.id = o.cohort_id LEFT JOIN coupons cp ON cp.id = o.coupon_id")
+    params = []
+    if status in {"pending", "paid", "failed", "refund_required", "refunded"}:
+        sql += " WHERE o.status = ?"
+        params.append(status)
+    rows = query(sql + " ORDER BY o.created_at DESC LIMIT 500", params)
+    return render_template("admin/orders.html", orders=rows, status=status)
 
 
 @bp.post("/orders/<int:order_id>/mark-refunded")

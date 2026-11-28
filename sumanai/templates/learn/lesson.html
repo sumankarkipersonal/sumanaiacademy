@@ -28,5 +28,6 @@
     {% endif %}
   </div>
 </div>
+<p class="small"><a href="{{ url_for('forum.index', slug=course.slug, lesson=lesson.id) }}">💬 Questions about this lesson? Discuss it with the class →</a></p>
 {% endif %}
 {% endblock %}

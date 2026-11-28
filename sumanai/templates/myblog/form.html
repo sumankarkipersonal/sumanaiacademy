@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block title %}{{ 'Edit post' if post else 'Write a post' }} · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="container stack">
+  <p class="small"><a href="{{ url_for('myblog.index') }}">← My blog posts</a></p>
+  <h1>{{ 'Edit post' if post else 'Write a post' }}</h1>
+  {% if post and post.status == 'rejected' and post.review_feedback %}
+    <div class="flash warning"><strong>Suman's feedback:</strong> {{ post.review_feedback }}</div>
+  {% elif post and post.status == 'pending' %}
+    <div class="flash info">This post is waiting for review. Editing it and saving as a draft takes it out of the queue.</div>
+  {% endif %}
+  <div class="grid-2" style="grid-template-columns: 1fr 1fr">
+    <form class="form card" method="post" novalidate>{{ csrf() }}
+      {{ field("title", "Title", form, errors, attrs='maxlength="200"') }}
+      <div class="row">
+        {{ field("category", "Category", form, errors, required=false, attrs='placeholder="e.g. Projects"') }}
+        {{ field("tags", "Tags (comma separated)", form, errors, required=false, attrs='placeholder="python, pandas"') }}
+      </div>
+      {{ field("excerpt", "Short summary (shown in listings)", form, errors, required=false, attrs='maxlength="300"') }}
+      <div><label for="body">Post</label>
+        <p class="small muted" style="margin:0 0 .4rem">Formatting with Markdown: <code>## Heading</code>, <code>**bold**</code>, <code>[link](https://…)</code>, <code>`code`</code> and <code>```</code> code blocks.</p>
+        <textarea id="body" name="body" style="min-height: 360px; font-family: ui-monospace, monospace; font-size: .9rem">{{ form.get('body', '') }}</textarea>
+        {% if errors.body %}<div class="field-error">{{ errors.body }}</div>{% endif %}</div>
+      <div class="actions" style="margin:0">
+        <button class="btn" name="action" value="submit">Submit for review</button>
+        <button class="btn btn-outline" name="action" value="draft">Save draft</button>
+      </div>
+    </form>
+    <div class="card"><p class="small muted" style="margin-top:0">Preview (last saved)</p><div class="prose">{{ preview }}</div></div>
+  </div>
+</div>
+{% endblock %}

@@ -19,5 +19,10 @@
     <button class="btn" type="submit">Save changes</button>
   </form>
   <p class="small"><a href="{{ url_for('auth.forgot_password') }}">Change password</a> (we'll email you a secure link)</p>
+  <div class="card">
+    <h3 style="margin-top:0">Learning history</h3>
+    <p class="small">Courses, quiz and assignment performance, and your certificates: <a href="{{ url_for('analytics.my_progress') }}">My progress →</a></p>
+    <p class="small" style="margin-bottom:0"><a href="{{ url_for('myblog.index') }}">My blog posts</a> · <a href="{{ url_for('notifications.index') }}">Notifications</a></p>
+  </div>
 </div>
 {% endblock %}

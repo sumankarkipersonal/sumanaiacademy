@@ -1,0 +1,30 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <h1>Comments</h1>
+  <p class="small muted">Comment policy is set under <a href="{{ url_for('admin_community.settings') }}">Settings</a>.</p>
+  <nav class="tabs" aria-label="Filter comments">
+    {% for s, label in [('pending', 'Awaiting approval'), ('approved', 'Approved'), ('spam', 'Spam')] %}
+      <a href="{{ url_for('admin_community.comments', status=s) }}" class="{{ 'active' if status == s }}">{{ label }} ({{ counts.get(s, 0) }})</a>
+    {% endfor %}
+  </nav>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Comment</th><th>By</th><th>On post</th><th>When</th><th></th></tr></thead>
+    <tbody>
+    {% for c in rows %}
+      <tr><td style="max-width: 420px; white-space: pre-line">{{ c.body }}</td>
+        <td>{{ c.first_name }} {{ c.last_name }}<br><span class="small muted">{{ c.email }}</span></td>
+        <td><a href="{{ url_for('blog.post', slug=c.slug) }}#comment-{{ c.id }}">{{ c.post_title }}</a></td>
+        <td class="small">{{ c.created_at|localtime('%d %b %Y %H:%M') }}</td>
+        <td class="small">
+          {% for action, label in [('approve', 'approve'), ('spam', 'spam'), ('delete', 'delete')] if not (action == 'approve' and status == 'approved') and not (action == 'spam' and status == 'spam') %}
+            <form class="inline" method="post" action="{{ url_for('admin_community.comment_action', comment_id=c.id, action=action) }}"
+                  {% if action == 'delete' %}data-confirm="Delete this comment?"{% endif %}>{{ csrf() }}
+              <input type="hidden" name="back" value="{{ status }}"><button class="link-btn">{{ label }}</button></form>{{ ' · ' if not loop.last }}
+          {% endfor %}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">Nothing here.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
+    <h1 style="margin:0">Coupons</h1>
+    <a class="btn" href="{{ url_for('admin_community.coupon_form') }}">+ New coupon</a>
+  </div>
+  <p class="muted">Students enter codes on the course page when they enroll. Usage counts paid orders; a checkout in progress holds a use for up to two hours.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Code</th><th>Discount</th><th>Applies to</th><th>Used</th><th>Valid</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for c in rows %}
+      {% set expired = c.expires_at and c.expires_at <= now %}
+      <tr><td><strong><code>{{ c.code }}</code></strong>{% if c.description %}<br><span class="small muted">{{ c.description }}</span>{% endif %}</td>
+        <td>{{ c.discount_value ~ '% off' if c.discount_type == 'percent' else (c.discount_value|money) ~ ' off' }}
+          {% if c.min_amount_pence %}<br><span class="small muted">min. spend {{ c.min_amount_pence|money }}</span>{% endif %}</td>
+        <td class="small">{{ c.course_title or 'All courses' }}</td>
+        <td>{{ c.used }}{% if c.max_uses %} / {{ c.max_uses }}{% endif %}
+          <br><span class="small muted">{{ c.per_user_limit ~ ' per student' if c.per_user_limit else 'no per-student limit' }}</span>
+          {% if c.discounted %}<br><span class="small muted">{{ c.discounted|money }} discounted</span>{% endif %}</td>
+        <td class="small">{{ c.starts_at|localtime('%d %b %Y') if c.starts_at else 'Now' }} –<br>{{ c.expires_at|localtime('%d %b %Y') if c.expires_at else 'no expiry' }}</td>
+        <td>{% if not c.is_active %}<span class="pill grey">Inactive</span>{% elif expired %}<span class="pill grey">Expired</span>
+            {% elif c.max_uses and c.used >= c.max_uses %}<span class="pill amber">Used up</span>{% else %}<span class="pill green">Active</span>{% endif %}</td>
+        <td class="small"><a href="{{ url_for('admin_community.coupon_form', coupon_id=c.id) }}">edit</a> ·
+          <form class="inline" method="post" action="{{ url_for('admin_community.coupon_toggle', coupon_id=c.id) }}">{{ csrf() }}<button class="link-btn">{{ 'deactivate' if c.is_active else 'activate' }}</button></form> ·
+          <form class="inline" method="post" action="{{ url_for('admin_community.coupon_delete', coupon_id=c.id) }}" data-confirm="Delete coupon {{ c.code }}?">{{ csrf() }}<button class="link-btn">delete</button></form></td></tr>
+    {% else %}<tr><td colspan="7" class="muted">No coupons yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

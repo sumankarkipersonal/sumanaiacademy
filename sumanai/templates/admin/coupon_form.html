@@ -1,0 +1,40 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block admin %}
+<div class="narrow stack" style="width: min(720px, 92vw); margin: 0">
+  <p class="small"><a href="{{ url_for('admin_community.coupons') }}">← Coupons</a></p>
+  <h1>{{ 'Edit coupon' if coupon else 'New coupon' }}</h1>
+  <form class="form card" method="post" novalidate>{{ csrf() }}
+    <div class="row">
+      {{ field("code", "Code", form, errors, attrs='maxlength="32" placeholder="SAVE20" style="text-transform: uppercase"') }}
+      {{ field("description", "Internal note", form, errors, required=false, attrs='placeholder="Spring launch promo"') }}
+    </div>
+    <div class="row">
+      <div><label for="discount_type">Discount type</label>
+        <select id="discount_type" name="discount_type">
+          <option value="percent" {{ 'selected' if form.get('discount_type') == 'percent' }}>Percentage off</option>
+          <option value="fixed" {{ 'selected' if form.get('discount_type') == 'fixed' }}>Fixed amount off ({{ config.CURRENCY }})</option>
+        </select>{% if errors.discount_type %}<div class="field-error">{{ errors.discount_type }}</div>{% endif %}</div>
+      {{ field("discount_value", "Amount (e.g. 20 for 20% or £20)", form, errors, attrs='inputmode="decimal"') }}
+    </div>
+    <div><label for="course_id">Applies to</label>
+      <select id="course_id" name="course_id"><option value="">All courses &amp; cohorts</option>
+        {% for c in courses %}<option value="{{ c.id }}" {{ 'selected' if form.get('course_id')|int(0) == c.id }}>{{ c.title }}</option>{% endfor %}</select>
+      <div class="small muted">A course-specific code works for that course's self-paced purchase and all of its cohorts.</div></div>
+    <div class="row">
+      {{ field("min_amount", "Minimum purchase (blank = none)", form, errors, required=false, attrs='inputmode="decimal"') }}
+      {{ field("max_uses", "Total uses (blank = unlimited)", form, errors, type="number", required=false, attrs='min="1"') }}
+    </div>
+    <div class="row">
+      {{ field("per_user_limit", "Uses per student (blank = unlimited)", form, errors, type="number", required=false, attrs='min="1"') }}
+      <div></div>
+    </div>
+    <div class="row">
+      {{ field("starts_at", "Valid from (" ~ config.DEFAULT_TIMEZONE ~ ")", form, errors, type="datetime-local", required=false) }}
+      {{ field("expires_at", "Expires", form, errors, type="datetime-local", required=false) }}
+    </div>
+    <label class="option"><input type="checkbox" name="is_active" value="1" {{ 'checked' if form.get('is_active') }}> Active</label>
+    <div><button class="btn">Save coupon</button></div>
+  </form>
+</div>
+{% endblock %}

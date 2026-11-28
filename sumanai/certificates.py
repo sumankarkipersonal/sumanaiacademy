@@ -1,0 +1,117 @@
+"""Certificates of completion.
+
+A student is eligible once the course has something to complete and they have:
+finished every lesson, passed every published quiz, and had every published
+assignment graded. The instructor can also issue (or revoke) a certificate by hand,
+e.g. for a live cohort judged on attendance. Each certificate has a public
+verification page at /certificates/<code>, printable to PDF from the browser.
+"""
+import secrets
+
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+
+from .db import execute, query
+from .lms import can_access_course, course_progress
+from .notifications import notify
+from .security import admin_required, login_required
+from .timeutil import utcnow_iso
+
+bp = Blueprint("certificates", __name__)
+
+
+def completion(user_id: int, course_id: int) -> dict:
+    done, total, pct = course_progress(course_id, user_id)
+    quizzes = query("SELECT q.id, EXISTS (SELECT 1 FROM quiz_attempts a WHERE a.quiz_id = q.id AND a.user_id = ? "
+                    "AND a.passed = 1) AS passed FROM quizzes q WHERE q.course_id = ? AND q.is_published = 1",
+                    (user_id, course_id))
+    assignments = query("SELECT a.id, EXISTS (SELECT 1 FROM submissions s WHERE s.assignment_id = a.id AND s.user_id = ? "
+                        "AND s.grade IS NOT NULL) AS graded FROM assignments a WHERE a.course_id = ? AND a.is_published = 1",
+                        (user_id, course_id))
+    passed = sum(q["passed"] for q in quizzes)
+    graded = sum(a["graded"] for a in assignments)
+    has_requirements = bool(total or quizzes or assignments)
+    return {
+        "lessons_done": done, "lessons_total": total, "pct": pct,
+        "quizzes_passed": passed, "quizzes_total": len(quizzes),
+        "assignments_graded": graded, "assignments_total": len(assignments),
+        "eligible": has_requirements and done == total and passed == len(quizzes) and graded == len(assignments),
+    }
+
+
+def certificate_for(user_id: int, course_id: int):
+    return query("SELECT * FROM certificates WHERE user_id = ? AND course_id = ?", (user_id, course_id), one=True)
+
+
+def _new_code() -> str:
+    raw = secrets.token_hex(4).upper()
+    return f"SA-{raw[:4]}-{raw[4:]}"
+
+
+def issue_certificate(user_id: int, course_id: int, issued_by: str = "auto"):
+    """Idempotent: returns the existing certificate if there is one."""
+    existing = certificate_for(user_id, course_id)
+    if existing:
+        return existing
+    code = _new_code()
+    while query("SELECT 1 FROM certificates WHERE code = ?", (code,), one=True):
+        code = _new_code()
+    execute("INSERT INTO certificates (user_id, course_id, code, issued_by, issued_at) VALUES (?, ?, ?, ?, ?)",
+            (user_id, course_id, code, issued_by, utcnow_iso()))
+    course = query("SELECT title FROM courses WHERE id = ?", (course_id,), one=True)
+    link = url_for("certificates.view", code=code)
+    notify(user_id, "certificate", f"Certificate earned: {course['title']}",
+           "Congratulations! Your certificate of completion is ready to view, print or share.", link, email=True)
+    return certificate_for(user_id, course_id)
+
+
+# --- Student -------------------------------------------------------------------------
+
+@bp.post("/learn/<slug>/certificate")
+@login_required
+def claim(slug):
+    course = query("SELECT * FROM courses WHERE slug = ?", (slug,), one=True)
+    if course is None:
+        abort(404)
+    if not can_access_course(g.user, course["id"]):
+        abort(403)
+    status = completion(g.user["id"], course["id"])
+    if not status["eligible"]:
+        flash("Finish every lesson, pass every quiz and have your assignments graded to earn the certificate.", "info")
+        return redirect(url_for("learn.overview", slug=slug))
+    cert = issue_certificate(g.user["id"], course["id"])
+    return redirect(url_for("certificates.view", code=cert["code"]))
+
+
+@bp.get("/certificates/<code>")
+def view(code):
+    cert = query("SELECT c.*, u.first_name, u.last_name, co.title AS course_title, co.course_type "
+                 "FROM certificates c JOIN users u ON u.id = c.user_id JOIN courses co ON co.id = c.course_id "
+                 "WHERE c.code = ?", (code.upper(),), one=True)
+    if cert is None:
+        abort(404)
+    return render_template("certificates/view.html", cert=cert,
+                           verify_url=url_for("certificates.view", code=cert["code"], _external=True))
+
+
+# --- Admin ---------------------------------------------------------------------------
+
+@bp.post("/admin/courses/<int:course_id>/certificates")
+@admin_required
+def admin_issue(course_id):
+    user_id = request.form.get("user_id", type=int)
+    if not query("SELECT 1 FROM enrollments WHERE user_id = ? AND course_id = ?", (user_id, course_id), one=True):
+        abort(404)
+    issue_certificate(user_id, course_id, issued_by="admin")
+    flash("Certificate issued and the student notified.", "success")
+    return redirect(url_for("admin_lms.course_students", course_id=course_id))
+
+
+@bp.post("/admin/certificates/<int:cert_id>/revoke")
+@admin_required
+def admin_revoke(cert_id):
+    cert = query("SELECT * FROM certificates WHERE id = ?", (cert_id,), one=True)
+    if cert is None:
+        abort(404)
+    execute("DELETE FROM certificates WHERE id = ?", (cert_id,))
+    flash("Certificate revoked. Its verification link no longer works.", "info")
+    return redirect(url_for("admin_lms.course_students", course_id=cert["course_id"]))

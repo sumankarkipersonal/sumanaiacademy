@@ -7,6 +7,7 @@ from flask import current_app, url_for
 
 from .db import execute, query, seats_taken, transaction
 from .mailer import send_email
+from .notifications import notify, path_for
 from .timeutil import parse_utc, utcnow, utcnow_iso
 
 
@@ -98,6 +99,10 @@ def fulfil_order(order_id: int, gateway_ref: str | None = None) -> str:
         send_email(user["email"], f"You're enrolled: {name}",
                    f"Hi {user['first_name']},\n\nYour payment was received and your enrollment in {name} "
                    f"is confirmed. {where}\n\nSee you in class!\nSuman")
+        link = (path_for("student.course", cohort_id=cohort["id"]) if cohort
+                else path_for("learn.overview", slug=course["slug"]))
+        notify(user["id"], "enrollment", f"You're enrolled: {name}",
+               "Payment received and your place is confirmed.", link)
     else:
         current_app.logger.warning("Order %s paid but cohort %s is full: refund required", order_id, cohort["id"])
         send_email(current_app.config["SUPPORT_EMAIL"], f"Refund required for order #{order_id}",

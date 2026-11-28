@@ -1,0 +1,41 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block admin %}
+<div class="stack">
+  <h1>Site-wide notices</h1>
+  <p class="muted">Banners shown at the top of every page, e.g. maintenance windows, a new cohort launch or holiday hours. Visitors can dismiss them.</p>
+  <div class="grid-2">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Message</th><th>Shows</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for n in rows %}
+        {% set live = n.is_active and (not n.starts_at or n.starts_at <= now) and (not n.ends_at or n.ends_at > now) %}
+        <tr><td>{{ n.message }}{% if n.link_url %}<br><span class="small muted">→ {{ n.link_url }}</span>{% endif %}</td>
+          <td class="small">{{ n.starts_at|localtime('%d %b %H:%M') if n.starts_at else 'Now' }} –<br>{{ n.ends_at|localtime('%d %b %H:%M') if n.ends_at else 'until turned off' }}</td>
+          <td>{% if live %}<span class="pill green">Live</span>{% elif not n.is_active %}<span class="pill grey">Off</span>
+              {% elif n.ends_at and n.ends_at <= now %}<span class="pill grey">Ended</span>{% else %}<span class="pill amber">Scheduled</span>{% endif %}</td>
+          <td class="small"><a href="{{ url_for('admin_community.notices', notice_id=n.id) }}">edit</a> ·
+            <form class="inline" method="post" action="{{ url_for('admin_community.notice_delete', notice_id=n.id) }}" data-confirm="Delete this notice?">{{ csrf() }}<button class="link-btn">delete</button></form></td></tr>
+      {% else %}<tr><td colspan="4" class="muted">No notices yet.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <form class="form card" method="post" action="{{ url_for('admin_community.notices', notice_id=notice.id) if notice else url_for('admin_community.notices') }}" novalidate>{{ csrf() }}
+      <h2 style="margin:0">{{ 'Edit notice' if notice else 'New notice' }}</h2>
+      {{ field("message", "Message", form, errors, attrs='maxlength="300"') }}
+      <div class="row">
+        {{ field("link_url", "Link (optional)", form, errors, required=false, attrs='placeholder="/courses or https://…"') }}
+        {{ field("link_text", "Link text", form, errors, required=false, attrs='placeholder="Learn more"') }}
+      </div>
+      <div><label for="style">Style</label>
+        <select id="style" name="style">{% for s in ['info', 'success', 'warning'] %}<option {{ 'selected' if form.get('style') == s }}>{{ s }}</option>{% endfor %}</select></div>
+      <div class="row">
+        {{ field("starts_at", "Show from (" ~ config.DEFAULT_TIMEZONE ~ ")", form, errors, type="datetime-local", required=false) }}
+        {{ field("ends_at", "Show until", form, errors, type="datetime-local", required=false) }}
+      </div>
+      <label class="option"><input type="checkbox" name="is_active" value="1" {{ 'checked' if form.get('is_active') }}> Active</label>
+      <div class="actions" style="margin:0"><button class="btn">Save notice</button>
+        {% if notice %}<a class="btn btn-ghost" href="{{ url_for('admin_community.notices') }}">Cancel</a>{% endif %}</div>
+    </form>
+  </div>
+</div>
+{% endblock %}

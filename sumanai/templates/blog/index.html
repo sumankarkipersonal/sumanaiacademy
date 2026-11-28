@@ -1,11 +1,29 @@
 {% extends "base.html" %}
 {% block title %}Blog · {{ config.SITE_NAME }}{% endblock %}
-{% block meta_description %}Tutorials and insights on AI, Python and Web Development from Suman Karki.{% endblock %}
+{% block meta_description %}Tutorials and insights on AI, Python and Web Development from Suman Karki and the SumanAI Academy community.{% endblock %}
+{% macro post_card(p, featured=false) %}
+  <article class="card {{ 'featured' if featured }}">
+    <p class="post-meta">{% if featured %}<span class="pill">Featured</span> {% endif %}
+      {% if p.author_role == 'student' %}<span class="pill grey">Student post</span> {% endif %}
+      By {{ p.first_name }} {{ p.last_name }} · {{ p.published_at|localtime('%d %b %Y') }}{% if p.category %} · {{ p.category }}{% endif %}</p>
+    <h2 style="margin:.2rem 0"><a href="{{ url_for('blog.post', slug=p.slug) }}">{{ p.title }}</a></h2>
+    <p class="muted">{{ p.excerpt }}</p>
+  </article>
+{% endmacro %}
 {% block content %}
 <div class="container stack">
-  <h1>Blog</h1>
-  <p class="muted">Tutorials, learning paths and notes on AI, Python and Web Development.</p>
+  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
+    <h1 style="margin:0">Blog</h1>
+    {% if g.user and g.user.role != 'admin' %}<a class="btn btn-outline btn-sm" href="{{ url_for('myblog.index') }}">Write a post</a>{% endif %}
+  </div>
+  <p class="muted">Tutorials, learning paths and notes on AI, Python and Web Development, from Suman and from students.</p>
+  <nav class="tabs" aria-label="Authors">
+    <a href="{{ url_for('blog.index') }}" class="{{ 'active' if not by }}">All posts</a>
+    <a href="{{ url_for('blog.index', by='instructor') }}" class="{{ 'active' if by == 'instructor' }}">From Suman</a>
+    <a href="{{ url_for('blog.index', by='students') }}" class="{{ 'active' if by == 'students' }}">Student posts</a>
+  </nav>
   <form class="row" method="get" role="search">
+    {% if by %}<input type="hidden" name="by" value="{{ by }}">{% endif %}
     <div><label for="q">Search posts</label><input id="q" name="q" value="{{ q }}"></div>
     <div><label for="category">Category</label>
       <select id="category" name="category"><option value="">All categories</option>
@@ -13,20 +31,18 @@
     <div><button class="btn">Search</button></div>
   </form>
   {% if tag %}<p>Tagged <span class="pill">{{ tag }}</span> · <a href="{{ url_for('blog.index') }}">clear</a></p>{% endif %}
+  {% if featured %}
+    <div class="grid">{% for p in featured %}{{ post_card(p, true) }}{% endfor %}</div>
+  {% endif %}
   <div class="stack">
-    {% for p in posts %}
-      <article class="card">
-        <p class="post-meta">{{ p.published_at|localtime('%d %b %Y') }}{% if p.category %} · {{ p.category }}{% endif %}</p>
-        <h2 style="margin:.2rem 0"><a href="{{ url_for('blog.post', slug=p.slug) }}">{{ p.title }}</a></h2>
-        <p class="muted">{{ p.excerpt }}</p>
-      </article>
+    {% for p in posts %}{% if not (featured and p.is_featured) %}{{ post_card(p) }}{% endif %}
     {% else %}
       <p class="muted">No posts found.</p>
     {% endfor %}
   </div>
   <div class="actions">
-    {% if page > 1 %}<a class="btn btn-ghost" href="{{ url_for('blog.index', q=q, category=category, tag=tag, page=page - 1) }}">← Newer</a>{% endif %}
-    {% if has_more %}<a class="btn btn-ghost" href="{{ url_for('blog.index', q=q, category=category, tag=tag, page=page + 1) }}">Older →</a>{% endif %}
+    {% if page > 1 %}<a class="btn btn-ghost" href="{{ url_for('blog.index', q=q, category=category, tag=tag, by=by, page=page - 1) }}">← Newer</a>{% endif %}
+    {% if has_more %}<a class="btn btn-ghost" href="{{ url_for('blog.index', q=q, category=category, tag=tag, by=by, page=page + 1) }}">Older →</a>{% endif %}
   </div>
 </div>
 {% endblock %}

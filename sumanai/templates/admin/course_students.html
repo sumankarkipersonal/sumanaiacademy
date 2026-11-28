@@ -1,16 +1,26 @@
 {% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
 {% block admin %}
 <div class="stack">
   <p class="small"><a href="{{ url_for('admin.course_manage', course_id=course.id) }}">← {{ course.title }}</a></p>
   <h1>Students &amp; progress</h1>
+  <p class="small muted">Students earn a certificate automatically once every lesson is complete, every quiz passed and every assignment graded. You can also issue one by hand (e.g. for attendance-based cohorts).</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Student</th><th>Enrollment</th><th>Lesson progress</th><th>Status</th></tr></thead>
+    <thead><tr><th>Student</th><th>Enrollment</th><th>Lesson progress</th><th>Status</th><th>Certificate</th></tr></thead>
     <tbody>{% for item in students %}{% set e = item.e %}{% set done, total, pct = item.progress %}
       <tr><td>{{ e.first_name }} {{ e.last_name }}<br><span class="small muted">{{ e.email }}</span></td>
         <td>{{ e.cohort_name or 'Self-paced' }}<br><span class="small muted">{{ e.source }} · {{ e.created_at|localtime('%d %b %Y') }}</span></td>
         <td style="min-width:160px">{% if total %}<div class="progress"><span style="width: {{ pct }}%"></span></div><span class="small muted">{{ pct }}% ({{ done }}/{{ total }})</span>{% else %}—{% endif %}</td>
-        <td><span class="pill {{ 'green' if e.status == 'active' else 'grey' }}">{{ e.status }}</span></td></tr>
-    {% else %}<tr><td colspan="4" class="muted">No students yet.</td></tr>{% endfor %}</tbody>
+        <td><span class="pill {{ 'green' if e.status == 'active' else 'grey' }}">{{ e.status }}</span></td>
+        <td class="small">{% if item.cert %}
+            <a href="{{ url_for('certificates.view', code=item.cert.code) }}">{{ item.cert.code }}</a>
+            <form class="inline" method="post" action="{{ url_for('certificates.admin_revoke', cert_id=item.cert.id) }}" data-confirm="Revoke this certificate?">{{ csrf() }}<button class="link-btn">revoke</button></form>
+          {% else %}
+            {% if item.eligible %}<span class="pill green">Eligible</span><br>{% endif %}
+            <form class="inline" method="post" action="{{ url_for('certificates.admin_issue', course_id=course.id) }}">{{ csrf() }}
+              <input type="hidden" name="user_id" value="{{ e.user_id }}"><button class="link-btn">Issue certificate</button></form>
+          {% endif %}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">No students yet.</td></tr>{% endfor %}</tbody>
   </table></div>
 </div>
 {% endblock %}

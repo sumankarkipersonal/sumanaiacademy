@@ -8,7 +8,8 @@ from flask import Flask, g, render_template
 from markupsafe import Markup, escape
 from werkzeug.security import generate_password_hash
 
-from . import admin, admin_lms, auth, blog, db, jobs, learn, payments, public, security, student
+from . import (admin, admin_community, admin_lms, analytics, auth, blog, certificates, community, db, forum, jobs, learn,
+               notifications, payments, public, security, student)
 from .config import Config
 from .lms import render_inline_markdown, render_markdown
 from .seed import seed_demo_course  # noqa: F401  (re-exported for CLI/tests)
@@ -30,8 +31,10 @@ def create_app(config_object=None, **overrides) -> Flask:
     app.before_request(security.csrf_protect)
     app.after_request(security.set_security_headers)
 
-    for bp in (public.bp, auth.bp, student.bp, admin.bp, admin_lms.bp, payments.bp, learn.bp, blog.bp):
+    for bp in (public.bp, auth.bp, student.bp, admin.bp, admin_lms.bp, payments.bp, learn.bp, blog.bp,
+               forum.bp, community.bp, notifications.bp, certificates.bp, analytics.bp, admin_community.bp):
         app.register_blueprint(bp)
+    app.context_processor(notifications.inject_globals)
 
     _register_template_helpers(app)
     _register_error_handlers(app)
@@ -47,6 +50,12 @@ def _register_template_helpers(app: Flask) -> None:
     def money(pence: int) -> str:
         symbol = {"GBP": "£", "USD": "$", "EUR": "€"}.get(app.config["CURRENCY"], "")
         return "Free" if pence == 0 else f"{symbol}{pence / 100:,.2f}".replace(".00", "")
+
+    @app.template_filter("cash")
+    def cash(pence) -> str:
+        """Like money, but 0 shows as an amount (reports) rather than 'Free' (prices)."""
+        symbol = {"GBP": "£", "USD": "$", "EUR": "€"}.get(app.config["CURRENCY"], "")
+        return f"{symbol}{(pence or 0) / 100:,.2f}".replace(".00", "")
 
     @app.template_filter("localtime")
     def localtime(value, fmt: str = "%a %d %b %Y, %H:%M") -> str:

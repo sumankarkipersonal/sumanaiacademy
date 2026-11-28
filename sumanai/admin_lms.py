@@ -6,10 +6,12 @@ from pathlib import Path
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_from_directory, url_for
 
 from .admin import _get_or_404, _int, slugify
+from .certificates import completion
 from .db import execute, query, transaction
 from .enrollment import find_enrollment, upsert_enrollment
 from .lms import correct_answer_text, course_progress, grade_quiz, question_options, render_markdown, video_embed_url
 from .mailer import send_email
+from .notifications import notify
 from .security import admin_required
 from .timeutil import local_input_to_utc_iso, utc_iso_to_local_input, utcnow_iso
 
@@ -311,6 +313,9 @@ def grade_submission(submission_id):
             first_time = sub["grade"] is None
             execute("UPDATE submissions SET grade = ?, feedback = ?, graded_at = ? WHERE id = ?",
                     (grade, feedback, utcnow_iso(), submission_id))
+            notify(sub["user_id"], "grade", f"{'Graded' if first_time else 'Grade updated'}: {sub['assignment_title']}",
+                   f"You scored {grade}/{sub['max_points']}." + (" Feedback is on your Grades page." if feedback else ""),
+                   url_for("learn.grades", slug=sub["slug"]))
             if request.form.get("notify"):
                 send_email(sub["email"], f"{'Graded' if first_time else 'Grade updated'}: {sub['assignment_title']}",
                            f"Hi {sub['first_name']},\n\nYour submission for \"{sub['assignment_title']}\" has been graded: "
@@ -358,7 +363,9 @@ def course_students(course_id):
     rows = query("SELECT e.*, u.first_name, u.last_name, u.email, ch.name AS cohort_name FROM enrollments e "
                  "JOIN users u ON u.id = e.user_id LEFT JOIN cohorts ch ON ch.id = e.cohort_id "
                  "WHERE e.course_id = ? ORDER BY e.status, e.created_at", (course_id,))
-    students = [{"e": r, "progress": course_progress(course_id, r["user_id"])} for r in rows]
+    certs = {c["user_id"]: c for c in query("SELECT * FROM certificates WHERE course_id = ?", (course_id,))}
+    students = [{"e": r, "progress": course_progress(course_id, r["user_id"]), "cert": certs.get(r["user_id"]),
+                 "eligible": completion(r["user_id"], course_id)["eligible"]} for r in rows]
     return render_template("admin/course_students.html", course=course, students=students)
 
 
@@ -367,7 +374,19 @@ def course_students(course_id):
 @bp.get("/blog")
 @admin_required
 def blog_list():
-    return render_template("admin/blog_list.html", posts=query("SELECT * FROM blog_posts ORDER BY created_at DESC"))
+    status = request.args.get("status", "")
+    sql = ("SELECT b.*, u.first_name, u.last_name, u.role AS author_role, "
+           "(SELECT COUNT(*) FROM blog_comments c WHERE c.post_id = b.id) AS n_comments "
+           "FROM blog_posts b JOIN users u ON u.id = b.author_id")
+    params = []
+    if status in {"pending", "published", "draft", "rejected"}:
+        sql += " WHERE b.status = ?"
+        params.append(status)
+    elif status == "students":
+        sql += " WHERE u.role = 'student' AND b.status != 'draft'"
+    order = " ORDER BY b.submitted_at" if status == "pending" else " ORDER BY b.updated_at DESC"
+    counts = {r["status"]: r["n"] for r in query("SELECT status, COUNT(*) n FROM blog_posts GROUP BY status")}
+    return render_template("admin/blog_list.html", posts=query(sql + order, params), status=status, counts=counts)
 
 
 @bp.route("/blog/new", methods=["GET", "POST"])
@@ -398,12 +417,16 @@ def blog_form(post_id=None):
                 post_id = execute("INSERT INTO blog_posts (title, slug, excerpt, body, category, tags, status, published_at, "
                                   "updated_at, author_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                   (*values, g.user["id"], now))
+            if post and post["author_id"] != g.user["id"] and status == "published" and post["status"] != "published":
+                notify(post["author_id"], "blog_review", f"Your post is live: {title}",
+                       "Your blog post was reviewed and published.", url_for("blog.post", slug=slug), email=True)
             flash("Post published." if status == "published" else "Draft saved.", "success")
             return redirect(url_for("admin_lms.blog_form", post_id=post_id))
         form = f
     else:
         form = dict(post) if post else {}
-    return render_template("admin/blog_form.html", post=post, form=form, errors=errors,
+    author = query("SELECT * FROM users WHERE id = ?", (post["author_id"],), one=True) if post else None
+    return render_template("admin/blog_form.html", post=post, form=form, errors=errors, author=author,
                            preview=render_markdown(form.get("body", "")))
 
 

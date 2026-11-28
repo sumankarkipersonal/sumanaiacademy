@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}My blog posts · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="container stack">
+  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
+    <h1 style="margin:0">My blog posts</h1>
+    {% if can_write %}<a class="btn" href="{{ url_for('myblog.form') }}">+ Write a post</a>{% endif %}
+  </div>
+  {% if not can_write %}
+    <div class="flash info">Student blogging is open to enrolled students. Enroll in a course to share what you're learning.</div>
+  {% else %}
+    <p class="muted">Share what you're learning. Posts are reviewed by Suman before they appear on the <a href="{{ url_for('blog.index') }}">blog</a>.</p>
+  {% endif %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Title</th><th>Status</th><th>Updated</th><th></th></tr></thead>
+    <tbody>
+    {% for p in posts %}
+      <tr><td>{% if p.status == 'published' %}<a href="{{ url_for('blog.post', slug=p.slug) }}">{{ p.title }}</a>{% else %}{{ p.title }}{% endif %}
+          {% if p.status == 'rejected' and p.review_feedback %}<div class="flash warning small" style="margin:.5rem 0 0"><strong>Feedback:</strong> {{ p.review_feedback }}</div>{% endif %}</td>
+        <td>{% set labels = {'draft': ('grey', 'Draft'), 'pending': ('amber', 'Pending review'), 'published': ('green', 'Published'), 'rejected': ('red', 'Changes requested')} %}
+          <span class="pill {{ labels[p.status][0] }}">{{ labels[p.status][1] }}</span>
+          {% if p.is_featured %}<span class="pill">Featured</span>{% endif %}
+          {% if p.status == 'published' %}<br><span class="small muted">{{ p.n_comments }} comment{{ 's' if p.n_comments != 1 }}</span>{% endif %}</td>
+        <td class="small">{{ p.updated_at|localtime('%d %b %Y') }}</td>
+        <td class="small">{% if p.status != 'published' %}
+            <a href="{{ url_for('myblog.form', post_id=p.id) }}">edit</a> ·
+            <a href="{{ url_for('blog.post', slug=p.slug) }}">preview</a> ·
+            <form class="inline" method="post" action="{{ url_for('myblog.delete', post_id=p.id) }}" data-confirm="Delete this post?">{{ csrf() }}<button class="link-btn">delete</button></form>
+          {% else %}<a href="{{ url_for('blog.post', slug=p.slug) }}#comments">view comments</a>{% endif %}</td></tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">You haven't written any posts yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

@@ -6,15 +6,29 @@
     <h1 style="margin:0">Blog posts</h1>
     <a class="btn" href="{{ url_for('admin_lms.blog_form') }}">+ New post</a>
   </div>
+  <nav class="tabs" aria-label="Filter posts">
+    <a href="{{ url_for('admin_lms.blog_list') }}" class="{{ 'active' if not status }}">All</a>
+    <a href="{{ url_for('admin_lms.blog_list', status='pending') }}" class="{{ 'active' if status == 'pending' }}">Review queue ({{ counts.get('pending', 0) }})</a>
+    <a href="{{ url_for('admin_lms.blog_list', status='published') }}" class="{{ 'active' if status == 'published' }}">Published</a>
+    <a href="{{ url_for('admin_lms.blog_list', status='students') }}" class="{{ 'active' if status == 'students' }}">Student posts</a>
+    <a href="{{ url_for('admin_lms.blog_list', status='rejected') }}" class="{{ 'active' if status == 'rejected' }}">Changes requested</a>
+    <a href="{{ url_for('admin_lms.blog_list', status='draft') }}" class="{{ 'active' if status == 'draft' }}">Drafts</a>
+  </nav>
   <div class="table-wrap"><table>
-    <thead><tr><th>Title</th><th>Category</th><th>Status</th><th>Updated</th><th></th></tr></thead>
+    <thead><tr><th>Title</th><th>Author</th><th>Status</th><th>Updated</th><th></th></tr></thead>
     <tbody>{% for p in posts %}
-      <tr><td><a href="{{ url_for('admin_lms.blog_form', post_id=p.id) }}">{{ p.title }}</a></td><td>{{ p.category }}</td>
-        <td><span class="pill {{ 'green' if p.status == 'published' else 'grey' }}">{{ p.status }}</span></td>
-        <td>{{ p.updated_at|localtime('%d %b %Y') }}</td>
-        <td><a href="{{ url_for('blog.post', slug=p.slug) }}">view</a> ·
-          <form class="inline" method="post" action="{{ url_for('admin_lms.blog_delete', post_id=p.id) }}" data-confirm="Delete this post?">{{ csrf() }}<button class="link-btn">delete</button></form></td></tr>
-    {% else %}<tr><td colspan="5" class="muted">No posts yet.</td></tr>{% endfor %}</tbody>
+      <tr><td><a href="{{ url_for('admin_lms.blog_form', post_id=p.id) }}">{{ p.title }}</a>
+          {% if p.category %}<br><span class="small muted">{{ p.category }}</span>{% endif %}</td>
+        <td>{{ p.first_name }} {{ p.last_name }}{% if p.author_role == 'student' %}<br><span class="pill grey">Student</span>{% endif %}</td>
+        <td><span class="pill {{ {'published': 'green', 'pending': 'amber', 'rejected': 'red'}.get(p.status, 'grey') }}">{{ 'review' if p.status == 'pending' else p.status }}</span>
+          {% if p.is_featured %}<span class="pill">Featured</span>{% endif %}</td>
+        <td class="small">{{ p.updated_at|localtime('%d %b %Y') }}</td>
+        <td class="small">{% if p.status == 'pending' %}<a class="btn btn-sm" href="{{ url_for('admin_lms.blog_form', post_id=p.id) }}#review">Review</a>{% endif %}
+          <a href="{{ url_for('blog.post', slug=p.slug) }}">view</a>
+          {% if p.status == 'published' %} ·
+            <form class="inline" method="post" action="{{ url_for('admin_community.blog_feature', post_id=p.id) }}">{{ csrf() }}<button class="link-btn">{{ 'unfeature' if p.is_featured else 'feature' }}</button></form>{% endif %} ·
+          <form class="inline" method="post" action="{{ url_for('admin_lms.blog_delete', post_id=p.id) }}" data-confirm="Delete this post and its comments?">{{ csrf() }}<button class="link-btn">delete</button></form></td></tr>
+    {% else %}<tr><td colspan="5" class="muted">No posts here.</td></tr>{% endfor %}</tbody>
   </table></div>
 </div>
 {% endblock %}

@@ -1,4 +1,5 @@
 {% extends "learn/_player.html" %}
+{% from "_macros.html" import csrf %}
 {% block player %}
 {% set done, total, pct = progress %}
 <p class="small"><a href="{{ url_for('student.dashboard') }}">← My Courses</a></p>
@@ -25,4 +26,27 @@
 {% else %}
   <p class="muted">Lessons will appear here as they're published. Live class content is in the Live sessions tab.</p>
 {% endif %}
+
+<div class="card stack" id="certificate">
+  <h3 style="margin:0">🎓 Certificate of completion</h3>
+  {% if certificate %}
+    <p style="margin:0">You've earned your certificate. Well done!</p>
+    <div><a class="btn btn-success" href="{{ url_for('certificates.view', code=certificate.code) }}">View certificate</a></div>
+  {% else %}
+    {% set c = completion %}
+    <ul class="checklist small" style="margin:0">
+      {% if c.lessons_total %}<li class="{{ '' if c.lessons_done == c.lessons_total else 'todo' }}">Lessons completed: {{ c.lessons_done }}/{{ c.lessons_total }}</li>{% endif %}
+      {% if c.quizzes_total %}<li class="{{ '' if c.quizzes_passed == c.quizzes_total else 'todo' }}">Quizzes passed: {{ c.quizzes_passed }}/{{ c.quizzes_total }}</li>{% endif %}
+      {% if c.assignments_total %}<li class="{{ '' if c.assignments_graded == c.assignments_total else 'todo' }}">Assignments graded: {{ c.assignments_graded }}/{{ c.assignments_total }}</li>{% endif %}
+    </ul>
+    {% if c.eligible %}
+      <form method="post" action="{{ url_for('certificates.claim', slug=course.slug) }}">{{ csrf() }}
+        <button class="btn btn-success">Claim your certificate</button></form>
+    {% elif not (c.lessons_total or c.quizzes_total or c.assignments_total) %}
+      <p class="small muted" style="margin:0">Your instructor issues certificates for this course at the end of the cohort.</p>
+    {% else %}
+      <p class="small muted" style="margin:0">Complete everything above to unlock your certificate.</p>
+    {% endif %}
+  {% endif %}
+</div>
 {% endblock %}

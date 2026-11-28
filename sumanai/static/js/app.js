@@ -76,3 +76,44 @@
   radios.forEach(function (r) { r.addEventListener("change", sync); });
   sync();
 })();
+
+// Site notices: let visitors dismiss a banner (remembered per browser).
+(function () {
+  var KEY = "dismissedNotices", dismissed = [];
+  try { dismissed = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { dismissed = []; }
+  document.querySelectorAll("[data-notice]").forEach(function (el) {
+    var id = el.dataset.notice;
+    if (dismissed.indexOf(id) !== -1) { el.hidden = true; return; }
+    var btn = el.querySelector("[data-dismiss-notice]");
+    if (!btn) return;
+    btn.hidden = false;
+    btn.addEventListener("click", function () {
+      el.hidden = true;
+      dismissed.push(id);
+      try { localStorage.setItem(KEY, JSON.stringify(dismissed.slice(-50))); } catch (e) { /* storage blocked */ }
+    });
+  });
+})();
+
+// Close the notification menu when clicking elsewhere.
+document.addEventListener("click", function (e) {
+  document.querySelectorAll("details.bell[open]").forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute("open"); });
+});
+
+// Print buttons (certificates).
+document.querySelectorAll("[data-print]").forEach(function (b) {
+  b.hidden = false;
+  b.addEventListener("click", function () { window.print(); });
+});
+
+// Announcement form: show only the target picker for the chosen audience.
+(function () {
+  var radios = document.querySelectorAll("input[name=audience]");
+  if (!radios.length) return;
+  function sync() {
+    var chosen = document.querySelector("input[name=audience]:checked");
+    document.querySelectorAll("[data-audience]").forEach(function (el) { el.hidden = !chosen || el.dataset.audience !== chosen.value; });
+  }
+  radios.forEach(function (r) { r.addEventListener("change", sync); });
+  sync();
+})();

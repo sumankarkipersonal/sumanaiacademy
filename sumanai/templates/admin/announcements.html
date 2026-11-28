@@ -1,0 +1,36 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block admin %}
+<div class="stack">
+  <h1>Announcements</h1>
+  <p class="muted">Send a message to students' notification centres, and optionally by email, targeted at everyone, one course, one cohort or a single student.</p>
+  <div class="grid-2" style="grid-template-columns: 1fr 1fr">
+    <form class="form card" method="post" novalidate>{{ csrf() }}
+      {{ field("title", "Title", form, errors, attrs='maxlength="200" placeholder="e.g. New bonus lesson on pandas"') }}
+      {{ field("body", "Message", form, errors, type="textarea") }}
+      <fieldset style="border:0; padding:0; margin:0"><legend><strong>Send to</strong></legend>
+        {% for value, label in [('all', 'All students'), ('course', 'Students in a course'), ('cohort', 'Students in a cohort'), ('user', 'One student')] %}
+          <label class="option"><input type="radio" name="audience" value="{{ value }}" {{ 'checked' if form.get('audience', 'all') == value }}> {{ label }}</label>
+        {% endfor %}
+        {% if errors.audience %}<div class="field-error">{{ errors.audience }}</div>{% endif %}
+      </fieldset>
+      <div data-audience="course"><label for="course_id">Course</label>
+        <select id="course_id" name="course_id">{% for c in courses %}<option value="{{ c.id }}" {{ 'selected' if form.get('course_id')|int(0) == c.id }}>{{ c.title }}</option>{% endfor %}</select></div>
+      <div data-audience="cohort"><label for="cohort_id">Cohort</label>
+        <select id="cohort_id" name="cohort_id">{% for c in cohorts %}<option value="{{ c.id }}" {{ 'selected' if form.get('cohort_id')|int(0) == c.id }}>{{ c.name }} ({{ c.course_title }})</option>{% endfor %}</select></div>
+      <div data-audience="user">{{ field("email", "Student's email", form, errors, type="email", required=false) }}</div>
+      {{ field("link", "Link (optional, a page on this site)", form, errors, required=false, attrs='placeholder="/courses/python-essentials"') }}
+      <label class="option"><input type="checkbox" name="send_email" value="1" {{ 'checked' if form.get('send_email') }}> Also send by email</label>
+      <div><button class="btn">Send announcement</button></div>
+    </form>
+    <div class="stack">
+      <h2>Sent</h2>
+      {% for a in history %}
+        <div class="card"><strong>{{ a.title }}</strong>
+          <p class="small muted" style="margin:.2rem 0">{{ a.created_at|localtime }} · {{ a.audience_label or a.audience }} · {{ a.recipients }} recipient{{ 's' if a.recipients != 1 }}{% if a.send_email %} · emailed{% endif %}</p>
+          <p class="small" style="margin:0; white-space: pre-line">{{ a.body|truncate(240) }}</p></div>
+      {% else %}<p class="muted">Nothing sent yet.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

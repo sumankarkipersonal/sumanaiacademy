@@ -166,7 +166,12 @@ def seed_demo_course(app: Flask, start: date | None = None) -> int:
             ("true_false", "`type(x)` tells you the type of a value.", [], "true"),
         ])
 
-    # 3. Draft blog post (needs an author, so only once an admin exists) -------------------
+    # 3. Demo coupon: 10% off anything, once per student (deactivate or delete before launch).
+    if not db.query("SELECT 1 FROM coupons WHERE code = 'WELCOME10'", one=True):
+        db.execute("INSERT INTO coupons (code, description, discount_type, discount_value, per_user_limit, is_active, created_at) "
+                   "VALUES ('WELCOME10', 'Demo: 10% off any course', 'percent', 10, 1, 1, ?)", (utcnow_iso(),))
+
+    # 4. Draft blog post (needs an author, so only once an admin exists) -------------------
     admin = db.query("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1", one=True)
     if admin and not db.query("SELECT 1 FROM blog_posts WHERE slug = 'how-to-start-learning-ai'", one=True):
         now = utcnow_iso()

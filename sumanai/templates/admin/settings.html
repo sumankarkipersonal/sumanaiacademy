@@ -1,0 +1,17 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <h1>Settings</h1>
+  <form class="form card" method="post" style="max-width: 640px">{{ csrf() }}
+    <h2 style="margin:0">Community</h2>
+    {% for key, label in labels.items() %}
+      <label class="option"><input type="checkbox" name="{{ key }}" value="1" {{ 'checked' if values[key] }}> {{ label }}</label>
+    {% endfor %}
+    <div><button class="btn">Save settings</button></div>
+  </form>
+  <div class="card small muted" style="max-width: 640px">
+    Payment, email, Zoom and site details are set in the server's <code>.env</code> file (see <code>.env.example</code>), so secrets never live in the database.
+  </div>
+</div>
+{% endblock %}
