@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}About Suman Karki · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="container grid-2">
+  <div class="stack">
+    <h1>About Suman Karki</h1>
+    {% for para in content.ABOUT_BIO %}<p>{{ para }}</p>{% endfor %}
+    <h2>My teaching philosophy</h2>
+    <div class="grid">
+      {% for title, text in content.TEACHING_PHILOSOPHY %}
+        <div class="card"><h3>{{ title }}</h3><p class="muted">{{ text }}</p></div>
+      {% endfor %}
+    </div>
+  </div>
+  <aside class="stack">
+    {# Add a professional photo at static/img/suman.jpg and it will show here. #}
+    <div class="card">
+      <h3>Credentials &amp; experience</h3>
+      <ul class="checklist">{% for c in content.CREDENTIALS %}<li>{{ c }}</li>{% endfor %}</ul>
+    </div>
+    {% if social %}
+      <div class="card">
+        <h3>Find me online</h3>
+        {% for label, url in social.items() %}<p><a href="{{ url }}" rel="noopener" target="_blank">{{ label }}</a></p>{% endfor %}
+      </div>
+    {% endif %}
+    <a class="btn" href="{{ url_for('public.courses') }}">See my courses</a>
+  </aside>
+</div>
+{% endblock %}

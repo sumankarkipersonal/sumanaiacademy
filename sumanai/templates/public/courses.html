@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Courses · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="container stack">
+  <h1>Courses</h1>
+  <form class="row" method="get" role="search">
+    <div><label for="q">Search</label><input id="q" type="text" name="q" value="{{ q }}" placeholder="e.g. Python, machine learning"></div>
+    <div><label for="level">Skill level</label>
+      <select id="level" name="level">
+        <option value="">All levels</option>
+        {% for l in ['Beginner', 'Intermediate', 'Advanced'] %}<option {{ 'selected' if level == l }}>{{ l }}</option>{% endfor %}
+      </select>
+    </div>
+    <div><button class="btn" type="submit">Filter</button></div>
+  </form>
+
+  {% if listing %}
+    <div class="grid">
+      {% for course, next_cohort in listing %}
+        <article class="card stack">
+          <div><span class="pill">{{ 'Scheduled Cohort Course' if course.course_type == 'cohort' else 'Self-Paced' }}</span>
+            <span class="pill grey">{{ course.skill_level }}</span></div>
+          <h3><a href="{{ url_for('public.course_detail', slug=course.slug) }}">{{ course.title }}</a></h3>
+          <p class="muted">{{ course.summary }}</p>
+          {% if next_cohort %}
+            <p><span class="price">{{ next_cohort.price_pence|money }}</span><br>
+              <span class="small">Next cohort starts {{ next_cohort.start_date|nicedate }}</span></p>
+          {% else %}
+            <p class="small muted">No cohort scheduled yet.</p>
+          {% endif %}
+          <a class="btn btn-outline" href="{{ url_for('public.course_detail', slug=course.slug) }}">View upcoming cohorts</a>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">No courses match your search.</p>
+  {% endif %}
+</div>
+{% endblock %}

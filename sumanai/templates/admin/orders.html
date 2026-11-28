@@ -1,0 +1,19 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<h1>Orders</h1>
+<div class="table-wrap"><table>
+  <thead><tr><th>#</th><th>Date</th><th>Student</th><th>Cohort</th><th>Amount</th><th>Gateway</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for o in orders %}
+    <tr><td>{{ o.id }}</td><td>{{ o.created_at|localtime('%d %b %Y %H:%M') }}</td><td>{{ o.email }}</td><td>{{ o.cohort_name }}</td>
+      <td>{{ o.amount_pence|money }}</td><td>{{ o.gateway }}<br><span class="small muted">{{ o.gateway_ref or '' }}</span></td>
+      <td><span class="pill {{ {'paid': 'green', 'refund_required': 'red', 'pending': 'amber'}.get(o.status, 'grey') }}">{{ o.status }}</span></td>
+      <td>{% if o.status in ('paid', 'refund_required') %}
+        <form class="inline" method="post" action="{{ url_for('admin.order_mark_refunded', order_id=o.id) }}"
+              data-confirm="Only mark refunded after issuing the refund in your payment dashboard. Continue?">{{ csrf() }}
+          <button class="link-btn small">Mark refunded</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="8" class="muted">No orders yet.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

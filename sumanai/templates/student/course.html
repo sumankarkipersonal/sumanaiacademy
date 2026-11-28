@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ cohort.course_title }} · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="container stack">
+  <p class="small"><a href="{{ url_for('student.dashboard') }}">← My Courses</a></p>
+  <h1>{{ cohort.course_title }}</h1>
+  <p class="muted">{{ cohort.name }} · {{ cohort.schedule_summary }} · {{ cohort.live_platform }}</p>
+
+  <section id="live">
+    <h2>Live sessions</h2>
+    <p class="small muted">Times shown in {{ g.user.timezone }}. <a href="{{ url_for('student.profile') }}">Change time zone</a>.
+      The Join button unlocks {{ config.JOIN_WINDOW_MINUTES }} minutes before class.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Session</th><th>When</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for item in sessions %}
+        {% set s, state = item.s, item.state %}
+        <tr class="is-{{ state }}">
+          <td><strong>{{ s.title }}</strong>{% if s.agenda %}<br><span class="small muted">{{ s.agenda }}</span>{% endif %}</td>
+          <td>{{ s.starts_at|localtime }}<br><span class="small muted">until {{ s.ends_at|localtime('%H:%M') }}</span></td>
+          <td>
+            {% if state == 'live' %}<span class="pill green">Live now</span>
+            {% elif state == 'joinable' %}<span class="pill green">Starting soon</span>
+            {% elif state == 'cancelled' %}<span class="pill red">Cancelled</span>
+            {% elif state == 'past' %}<span class="pill grey">Finished</span>
+            {% else %}<span class="pill">Upcoming</span>{% endif %}
+          </td>
+          <td>
+            {% if state in ('live', 'joinable') and s.zoom_url %}
+              <a class="btn btn-success btn-sm" href="{{ s.zoom_url }}" target="_blank" rel="noopener">Join Live Class</a>
+            {% elif state in ('live', 'joinable') %}
+              <span class="small muted">Link coming shortly</span>
+            {% elif state == 'upcoming' %}
+              <button class="btn btn-sm" disabled>Join Live Class</button>
+            {% elif state == 'past' and s.recording_url %}
+              <a class="btn btn-outline btn-sm" href="{{ s.recording_url }}" target="_blank" rel="noopener">Watch recording</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="muted">The schedule will appear here soon.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="materials">
+    <h2>Course materials</h2>
+    {% for item in chapters %}
+      <div class="card">
+        <h3>{{ loop.index }}. {{ item.chapter.title }}
+          {% if item.chapter.delivery == 'supplementary' %}<span class="pill grey">Supplementary</span>{% endif %}</h3>
+        {% if item.materials %}
+          <ul>
+          {% for m in item.materials %}
+            <li>{% if m.kind == 'file' %}<a href="{{ url_for('student.download_material', material_id=m.id) }}">{{ m.title }}</a> <span class="small muted">({{ m.original_name }})</span>
+                {% else %}<a href="{{ m.video_url }}" target="_blank" rel="noopener">▶ {{ m.title }}</a>{% endif %}</li>
+          {% endfor %}
+          </ul>
+        {% else %}<p class="small muted">Materials for this chapter will be added before the class.</p>{% endif %}
+      </div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "admin/_layout.html" %}
+{% block admin %}
+<div class="stack">
+  <h1>Dashboard</h1>
+  <div class="stats">
+    <div class="card stat"><div class="small muted">Students</div><div class="n">{{ stats.students }}</div></div>
+    <div class="card stat"><div class="small muted">Active enrollments</div><div class="n">{{ stats.enrollments }}</div></div>
+    <div class="card stat"><div class="small muted">Revenue (paid)</div><div class="n">{{ stats.revenue_pence|money if stats.revenue_pence else '£0' }}</div></div>
+    <div class="card stat"><div class="small muted">Unread messages</div><div class="n"><a href="{{ url_for('admin.messages') }}">{{ stats.unread }}</a></div></div>
+  </div>
+  {% if stats.refunds %}<div class="flash warning">{{ stats.refunds }} order(s) need a refund. <a href="{{ url_for('admin.orders') }}">Review orders</a>.</div>{% endif %}
+
+  <h2>Courses</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Course</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for c in courses %}
+        <tr><td><a href="{{ url_for('admin.course_manage', course_id=c.id) }}">{{ c.title }}</a></td>
+          <td>{% if c.is_published %}<span class="pill green">Published</span>{% else %}<span class="pill grey">Draft</span>{% endif %}</td>
+          <td><a href="{{ url_for('public.course_detail', slug=c.slug) }}">View page</a></td></tr>
+      {% else %}
+        <tr><td colspan="3">No courses yet. <a href="{{ url_for('admin.course_form') }}">Create your first course</a>.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+
+  <h2>Upcoming live sessions</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Session</th><th>Cohort</th><th>Zoom</th></tr></thead>
+    <tbody>
+      {% for s in upcoming %}
+        <tr><td>{{ s.starts_at|localtime }}</td><td>{{ s.title }}</td>
+          <td><a href="{{ url_for('admin.cohort_manage', cohort_id=s.cohort_id) }}">{{ s.cohort_name }}</a></td>
+          <td>{% if s.zoom_url %}<a class="btn btn-sm" href="{{ s.zoom_url }}" target="_blank" rel="noopener">Start</a>{% else %}<span class="pill amber">Link missing</span>{% endif %}</td></tr>
+      {% else %}
+        <tr><td colspan="4" class="muted">No upcoming sessions.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

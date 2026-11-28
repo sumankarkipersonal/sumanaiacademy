@@ -1,0 +1,21 @@
+{% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro field(name, label, form, errors, type="text", required=true, attrs="") %}
+<div>
+  <label for="{{ name }}">{{ label }}</label>
+  {% if type == "textarea" %}
+    <textarea id="{{ name }}" name="{{ name }}" {{ 'required' if required }} {{ attrs|safe }}>{{ form.get(name, '') if form else '' }}</textarea>
+  {% else %}
+    <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ form.get(name, '') if form and type != 'password' else '' }}" {{ 'required' if required }} {{ attrs|safe }}>
+  {% endif %}
+  {% if errors and errors.get(name) %}<div class="field-error">{{ errors[name] }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro availability_pill(av) %}
+  {% if av.state == 'open' %}
+    <span class="pill green">Open for enrollment</span>
+  {% elif av.state == 'full' %}<span class="pill red">Sold out</span>
+  {% elif av.state == 'started' %}<span class="pill grey">In progress</span>
+  {% else %}<span class="pill amber">Enrollment closed</span>{% endif %}
+{% endmacro %}

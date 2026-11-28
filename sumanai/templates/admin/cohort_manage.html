@@ -1,0 +1,85 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <p class="small"><a href="{{ url_for('admin.course_manage', course_id=cohort.course_id) }}">← {{ cohort.course_title }}</a></p>
+  <h1>{{ cohort.name }}</h1>
+  <p class="muted">{{ cohort.start_date|nicedate }} – {{ cohort.end_date|nicedate }} · {{ cohort.price_pence|money }} ·
+    {{ seats }} / {{ cohort.capacity }} seats taken · <span class="pill grey">{{ cohort.status }}</span></p>
+  <div class="actions"><a class="btn btn-outline" href="{{ url_for('admin.cohort_form', cohort_id=cohort.id) }}">Edit cohort</a>
+    <a class="btn btn-ghost" href="{{ url_for('public.course_detail', slug=cohort.slug) }}#cohort-{{ cohort.id }}">View public page</a></div>
+
+  <section id="sessions">
+    <h2>Live sessions &amp; Zoom links</h2>
+    <p class="small muted">Enter times in {{ config.DEFAULT_TIMEZONE }}. Students see them converted to their own time zone.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>When</th><th>Session</th><th>Zoom</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for s in sessions %}
+        <tr class="{{ 'is-cancelled' if s.status == 'cancelled' }}">
+          <td>{{ s.starts_at|localtime }}</td>
+          <td><strong>{{ s.title }}</strong>{% if s.agenda %}<br><span class="small muted">{{ s.agenda }}</span>{% endif %}</td>
+          <td>{% if s.zoom_url %}<span class="pill green">Set</span>{% else %}<span class="pill amber">Missing</span>{% endif %}
+              {% if s.recording_url %}<span class="pill">Recording</span>{% endif %}</td>
+          <td>
+            <details class="edit"><summary>Edit</summary>
+              <form class="form" method="post" action="{{ url_for('admin.session_update', session_id=s.id) }}">{{ csrf() }}
+                <div><label>Title</label><input name="title" value="{{ s.title }}" required></div>
+                <div><label>Agenda</label><input name="agenda" value="{{ s.agenda }}"></div>
+                <div class="row">
+                  <div><label>Starts</label><input type="datetime-local" name="starts_at" value="{{ to_local_input(s.starts_at) }}" required></div>
+                  <div><label>Ends</label><input type="datetime-local" name="ends_at" value="{{ to_local_input(s.ends_at) }}" required></div>
+                </div>
+                <div><label>Zoom join link</label><input type="url" name="zoom_url" value="{{ s.zoom_url }}" placeholder="https://zoom.us/j/..."></div>
+                <div><label>Recording link (optional)</label><input type="url" name="recording_url" value="{{ s.recording_url }}" placeholder="https://vimeo.com/..."></div>
+                <label><input type="checkbox" name="notify" value="1" checked> Email enrolled students if the time changes</label>
+                <div><button class="btn btn-sm">Save</button></div>
+              </form>
+            </details>
+            <form class="inline" method="post" action="{{ url_for('admin.session_cancel', session_id=s.id) }}">{{ csrf() }}
+              <input type="hidden" name="notify" value="1">
+              <button class="link-btn small">{{ 'Restore' if s.status == 'cancelled' else 'Cancel & notify' }}</button></form> ·
+            <form class="inline" method="post" action="{{ url_for('admin.session_delete', session_id=s.id) }}" data-confirm="Delete this session permanently?">{{ csrf() }}
+              <button class="link-btn small">Delete</button></form>
+          </td>
+        </tr>
+      {% else %}<tr><td colspan="4" class="muted">No sessions yet — add the first one below.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+
+    <form class="form card" method="post" action="{{ url_for('admin.session_create', cohort_id=cohort.id) }}">{{ csrf() }}
+      <h3>Add live session</h3>
+      <div class="row"><div><label>Title</label><input name="title" required placeholder="Week 1 · Class 1"></div>
+        <div><label>Agenda (optional)</label><input name="agenda"></div></div>
+      <div class="row"><div><label>Starts</label><input type="datetime-local" name="starts_at" required></div>
+        <div><label>Ends</label><input type="datetime-local" name="ends_at" required></div></div>
+      <div class="row"><div><label>Zoom join link</label><input type="url" name="zoom_url" placeholder="https://zoom.us/j/..."></div>
+        <div><label>Recording link (optional)</label><input type="url" name="recording_url"></div></div>
+      <div><button class="btn btn-sm">Add session</button></div>
+    </form>
+  </section>
+
+  <section id="students">
+    <h2>Enrolled students</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Student</th><th>Email</th><th>Source</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for e in enrollments %}
+        <tr><td>{{ e.first_name }} {{ e.last_name }}</td><td>{{ e.email }}</td>
+          <td>{{ e.source }}{% if e.amount_pence %} · {{ e.amount_pence|money }}{% endif %}</td>
+          <td><span class="pill {{ 'green' if e.status == 'active' else 'grey' }}">{{ e.status }}</span></td>
+          <td><form class="inline" method="post" action="{{ url_for('admin.enrollment_toggle', enrollment_id=e.id) }}"
+                {% if e.status == 'active' %}data-confirm="Unenroll this student?"{% endif %}>{{ csrf() }}
+              <button class="link-btn small">{{ 'Unenroll' if e.status == 'active' else 'Re-enroll' }}</button></form></td></tr>
+      {% else %}<tr><td colspan="5" class="muted">No students yet.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <form class="form card" method="post" action="{{ url_for('admin.enrollment_add', cohort_id=cohort.id) }}">{{ csrf() }}
+      <h3>Enroll a student manually (complimentary)</h3>
+      <div><label>Student's account email</label><input type="email" name="email" required></div>
+      <label><input type="checkbox" name="override" value="1"> Allow over capacity</label>
+      <div><button class="btn btn-sm">Enroll</button></div>
+    </form>
+  </section>
+</div>
+{% endblock %}

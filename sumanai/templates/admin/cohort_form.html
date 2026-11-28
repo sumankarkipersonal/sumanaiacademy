@@ -1,0 +1,31 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block admin %}
+<div class="stack">
+  <p class="small"><a href="{{ url_for('admin.course_manage', course_id=course.id) }}">← {{ course.title }}</a></p>
+  <h1>{{ 'Edit cohort' if cohort else 'New cohort' }}</h1>
+  <form class="form card" method="post" novalidate>
+    {{ csrf() }}
+    {{ field("name", "Cohort name", form, errors, attrs='placeholder="AI Foundations – Jan 2027 Cohort"') }}
+    <div class="row">
+      {{ field("start_date", "Start date", form, errors, type="date") }}
+      {{ field("end_date", "End date", form, errors, type="date") }}
+    </div>
+    {{ field("schedule_summary", "Schedule summary shown to students", form, errors, required=false,
+             attrs='placeholder="Live online classes: Tuesdays & Thursdays, 7:00–9:00 PM UK time, for 6 weeks"') }}
+    <div class="row">
+      {{ field("price", "Price (" ~ config.CURRENCY ~ ")", form, errors, type="number", attrs='step="0.01" min="0"') }}
+      {{ field("capacity", "Capacity (seats)", form, errors, type="number", attrs='min="1"') }}
+    </div>
+    <div class="row">
+      {{ field("enrollment_deadline", "Enrollment deadline (optional, " ~ config.DEFAULT_TIMEZONE ~ ")", form, errors, type="datetime-local", required=false) }}
+      <div><label for="status">Enrollment status</label>
+        <select id="status" name="status">
+          {% for v, l in [('open', 'Open for enrollment'), ('closed', 'Closed'), ('draft', 'Draft (hidden)')] %}
+            <option value="{{ v }}" {{ 'selected' if form.get('status', 'open') == v }}>{{ l }}</option>{% endfor %}
+        </select></div>
+    </div>
+    <div><button class="btn" type="submit">Save cohort</button></div>
+  </form>
+</div>
+{% endblock %}

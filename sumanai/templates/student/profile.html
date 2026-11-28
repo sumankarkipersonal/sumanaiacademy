@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}My Profile · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="narrow stack">
+  <h1>My profile</h1>
+  <form class="form card" method="post">
+    {{ csrf() }}
+    <div class="row">
+      <div><label for="first_name">First name</label><input id="first_name" name="first_name" value="{{ g.user.first_name }}" required></div>
+      <div><label for="last_name">Last name</label><input id="last_name" name="last_name" value="{{ g.user.last_name }}" required></div>
+    </div>
+    <div><label>Email</label><input type="email" value="{{ g.user.email }}" disabled>
+      <div class="small muted">To change your email, <a href="{{ url_for('public.contact') }}">contact support</a>.</div></div>
+    <div><label for="timezone">Time zone</label>
+      <select id="timezone" name="timezone">
+        {% for tz in timezones %}<option {{ 'selected' if tz == g.user.timezone }}>{{ tz }}</option>{% endfor %}
+      </select></div>
+    <button class="btn" type="submit">Save changes</button>
+  </form>
+  <p class="small"><a href="{{ url_for('auth.forgot_password') }}">Change password</a> (we'll email you a secure link)</p>
+</div>
+{% endblock %}

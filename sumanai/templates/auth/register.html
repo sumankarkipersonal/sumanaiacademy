@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block title %}Create account · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="narrow stack">
+  <h1>Create your account</h1>
+  <form class="form card" method="post" novalidate>
+    {{ csrf() }}
+    <div class="row">
+      {{ field("first_name", "First name", form, errors, attrs='autocomplete="given-name"') }}
+      {{ field("last_name", "Last name", form, errors, attrs='autocomplete="family-name"') }}
+    </div>
+    {{ field("email", "Email address", form, errors, type="email", attrs='autocomplete="email"') }}
+    <div>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required autocomplete="new-password" data-strength="pw-meter">
+      <div class="meter"><span id="pw-meter"></span></div>
+      <div class="small muted"><span id="pw-meter-label"></span> At least 10 characters with upper- and lower-case letters and a number.</div>
+      {% if errors.password %}<div class="field-error">{{ errors.password }}</div>{% endif %}
+    </div>
+    {{ field("password_confirm", "Confirm password", form, errors, type="password", attrs='autocomplete="new-password"') }}
+    <div>
+      <label for="timezone">Your time zone</label>
+      <select id="timezone" name="timezone" data-detect-timezone>
+        {% for tz in timezones %}<option value="{{ tz }}" {{ 'selected' if tz == config.DEFAULT_TIMEZONE }}>{{ tz }}</option>{% endfor %}
+      </select>
+      <div class="small muted">Live class times will be shown in this time zone. You can change it later.</div>
+    </div>
+    <button class="btn" type="submit">Create account</button>
+    <p class="small">Already have an account? <a href="{{ url_for('auth.login', next=request.args.get('next')) }}">Log in</a></p>
+  </form>
+</div>
+{% endblock %}

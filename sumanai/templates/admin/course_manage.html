@@ -1,0 +1,68 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <h1>{{ course.title }}</h1>
+  <div class="actions">
+    <a class="btn btn-outline" href="{{ url_for('admin.course_form', course_id=course.id) }}">Edit details</a>
+    <a class="btn btn-ghost" href="{{ url_for('public.course_detail', slug=course.slug) }}">View public page</a>
+    {% if not course.is_published %}<span class="pill amber">Draft — not visible to students</span>{% endif %}
+  </div>
+
+  <section id="cohorts">
+    <h2>Cohorts</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Cohort</th><th>Dates</th><th>Price</th><th>Seats</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for c, taken in cohorts %}
+          <tr><td><a href="{{ url_for('admin.cohort_manage', cohort_id=c.id) }}">{{ c.name }}</a></td>
+            <td>{{ c.start_date|nicedate }} – {{ c.end_date|nicedate }}</td><td>{{ c.price_pence|money }}</td>
+            <td>{{ taken }} / {{ c.capacity }}</td><td><span class="pill grey">{{ c.status }}</span></td></tr>
+        {% else %}<tr><td colspan="5" class="muted">No cohorts yet.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <p><a class="btn" href="{{ url_for('admin.cohort_form', course_id=course.id) }}">+ New cohort</a></p>
+  </section>
+
+  <section id="curriculum">
+    <h2>Curriculum &amp; materials</h2>
+    {% for item in chapters %}
+      {% set ch = item.chapter %}
+      <div class="card stack">
+        <div class="actions" style="margin:0; justify-content: space-between; align-items:center">
+          <h3 style="margin:0">{{ loop.index }}. {{ ch.title }} <span class="pill {{ 'green' if ch.delivery == 'live' else 'grey' }}">{{ ch.delivery }}</span></h3>
+          <div class="actions" style="margin:0">
+            <form class="inline" method="post" action="{{ url_for('admin.chapter_move', chapter_id=ch.id, direction='up') }}">{{ csrf() }}<button class="btn btn-ghost btn-sm" aria-label="Move up">↑</button></form>
+            <form class="inline" method="post" action="{{ url_for('admin.chapter_move', chapter_id=ch.id, direction='down') }}">{{ csrf() }}<button class="btn btn-ghost btn-sm" aria-label="Move down">↓</button></form>
+            <form class="inline" method="post" action="{{ url_for('admin.chapter_delete', chapter_id=ch.id) }}" data-confirm="Delete this chapter and its materials?">{{ csrf() }}<button class="btn btn-danger btn-sm">Delete</button></form>
+          </div>
+        </div>
+        {% if item.materials %}
+          <ul>{% for m in item.materials %}
+            <li>{{ '📄' if m.kind == 'file' else '▶' }} {{ m.title }} <span class="small muted">{{ m.original_name or m.video_url }}</span>
+              <form class="inline" method="post" action="{{ url_for('admin.material_delete', material_id=m.id) }}" data-confirm="Remove this material?">{{ csrf() }}<button class="link-btn small">remove</button></form></li>
+          {% endfor %}</ul>
+        {% endif %}
+        <details class="edit"><summary>+ Add material</summary>
+          <form class="form" method="post" enctype="multipart/form-data" action="{{ url_for('admin.material_create', chapter_id=ch.id) }}">{{ csrf() }}
+            <div><label>Title</label><input name="title" required></div>
+            <div class="row">
+              <div><label>Upload file (PDF, ZIP, code, slides…)</label><input type="file" name="file"></div>
+              <div><label>…or video link (YouTube / Vimeo)</label><input type="url" name="video_url" placeholder="https://"></div>
+            </div>
+            <div><button class="btn btn-sm">Add</button></div>
+          </form></details>
+      </div>
+    {% endfor %}
+    <form class="form card" method="post" action="{{ url_for('admin.chapter_create', course_id=course.id) }}">{{ csrf() }}
+      <h3>Add chapter</h3>
+      <div class="row">
+        <div><label>Title</label><input name="title" required></div>
+        <div><label>Delivery</label><select name="delivery"><option value="live">Covered in live session</option><option value="supplementary">Supplementary material</option></select></div>
+      </div>
+      <div><label>Summary (optional)</label><input name="summary"></div>
+      <div><button class="btn btn-sm">Add chapter</button></div>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}My Courses · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="container stack">
+  <h1>My Courses</h1>
+  {% if courses %}
+    <div class="grid">
+      {% for item in courses %}
+        {% set c = item.cohort %}
+        <article class="card stack">
+          <span class="pill">Scheduled Cohort Course</span>
+          <h3>{{ c.course_title }}</h3>
+          <p class="small muted">{{ c.name }}</p>
+          {% if item.next_session %}
+            <p><strong>Next live class</strong><br>{{ item.next_session.title }}<br>{{ item.next_session.starts_at|localtime }}</p>
+          {% else %}
+            <p class="muted">No upcoming live classes.</p>
+          {% endif %}
+          <a class="btn" href="{{ url_for('student.course', cohort_id=c.id) }}">Access course</a>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card"><p>You're not enrolled in any courses yet.</p>
+      <a class="btn" href="{{ url_for('public.courses') }}">Browse courses</a></div>
+  {% endif %}
+</div>
+{% endblock %}

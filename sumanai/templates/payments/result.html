@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Order #{{ order.id }} · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="narrow card stack">
+  {% if order.status == 'paid' %}
+    <h1>You're in! 🎉</h1>
+    <p>Payment received and your seat is confirmed. A confirmation email is on its way.</p>
+    <a class="btn" href="{{ url_for('student.course', cohort_id=order.cohort_id) }}">Go to your course</a>
+  {% elif order.status == 'refund_required' %}
+    <h1>This cohort just filled up</h1>
+    <p>Your payment went through, but the last seat was taken moments before. We'll refund you in full — no action needed — and get in touch about the next cohort.</p>
+  {% elif cancelled or order.status == 'failed' %}
+    <h1>Payment not completed</h1>
+    <p class="muted">No money was taken. You can try again whenever you're ready.</p>
+    <a class="btn" href="{{ url_for('public.courses') }}">Back to courses</a>
+  {% else %}
+    <h1>Confirming your payment…</h1>
+    <p class="muted">This usually takes a few seconds. Refresh this page, or check My Courses shortly.</p>
+    <a class="btn btn-outline" href="{{ request.path }}">Refresh</a>
+  {% endif %}
+</div>
+{% endblock %}

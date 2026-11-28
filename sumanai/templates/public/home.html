@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_macros.html" import availability_pill %}
+{% block content %}
+<section class="hero">
+  <div class="container">
+    <p class="eyebrow">AI · Python · Web Development</p>
+    <h1>{{ content.HERO.headline }}</h1>
+    <p class="lead">{{ content.HERO.subheadline }}</p>
+    <div class="actions">
+      <a class="btn" href="{{ url_for('public.courses') }}">Explore courses</a>
+      <a class="btn btn-outline" href="{{ url_for('public.about') }}">Meet Suman</a>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <h2>Upcoming live cohorts</h2>
+    {% if cohorts %}
+      <div class="grid">
+        {% for cohort, av in cohorts %}
+          <article class="card stack">
+            <div><span class="pill">Scheduled Cohort Course</span> {{ availability_pill(av) }}</div>
+            <h3>{{ cohort.course_title }}</h3>
+            <p class="muted">{{ cohort.course_summary }}</p>
+            <p><strong>Starts {{ cohort.start_date|nicedate }}</strong><br><span class="small muted">{{ cohort.schedule_summary }}</span></p>
+            <p><span class="price">{{ cohort.price_pence|money }}</span>
+              {% if av.state == 'open' %}<span class="seats"> · {{ av.seats_left }} of {{ av.capacity }} seats left</span>{% endif %}</p>
+            <a class="btn" href="{{ url_for('public.course_detail', slug=cohort.slug) }}">{{ 'Enroll Now' if av.can_enroll else 'Learn More' }}</a>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">New cohorts are being scheduled. <a href="{{ url_for('public.contact') }}">Get in touch</a> to hear when enrollment opens.</p>
+    {% endif %}
+  </div>
+</section>
+
+{% if content.TESTIMONIALS %}
+<section class="section">
+  <div class="container">
+    <h2>What students say</h2>
+    <div class="grid">
+      {% for t in content.TESTIMONIALS %}
+        <blockquote class="card"><p>“{{ t.quote }}”</p><footer class="muted small">— {{ t.name }}{% if t.course %}, {{ t.course }}{% endif %}</footer></blockquote>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="section">
+  <div class="container grid-2">
+    <div>
+      <h2>About Suman</h2>
+      <p>{{ content.ABOUT_SHORT }}</p>
+      <a href="{{ url_for('public.about') }}">Read my full story →</a>
+    </div>
+    <div class="card">
+      <h3>How I teach</h3>
+      <ul class="checklist">
+        {% for title, _ in content.TEACHING_PHILOSOPHY %}<li>{{ title }}</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
+{% endblock %}

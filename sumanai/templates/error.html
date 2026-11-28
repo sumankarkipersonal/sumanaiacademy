@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="narrow card">
+  <p class="pill grey">Error {{ code }}</p>
+  <h1>{{ title }}</h1>
+  <p class="muted">{{ message or "Sorry about that. Try going back, or head to the homepage." }}</p>
+  <a class="btn" href="{{ url_for('public.home') }}">Go to homepage</a>
+</div>
+{% endblock %}

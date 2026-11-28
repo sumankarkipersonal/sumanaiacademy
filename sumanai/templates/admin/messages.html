@@ -1,0 +1,19 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<h1>Contact messages</h1>
+<div class="stack">
+{% for m in messages %}
+  <div class="card">
+    <div class="actions" style="margin:0; justify-content:space-between">
+      <strong>{{ m.subject }}</strong>
+      <span>{% if not m.is_read %}<span class="pill amber">New</span>{% endif %} <span class="small muted">{{ m.created_at|localtime }}</span></span>
+    </div>
+    <p class="small">From {{ m.name }} · <a href="mailto:{{ m.email }}?subject=Re: {{ m.subject|urlencode }}">{{ m.email }}</a></p>
+    <p style="white-space: pre-wrap">{{ m.message }}</p>
+    <form class="inline" method="post" action="{{ url_for('admin.message_read', message_id=m.id) }}">{{ csrf() }}
+      <button class="link-btn small">Mark as {{ 'unread' if m.is_read else 'read' }}</button></form>
+  </div>
+{% else %}<p class="muted">No messages yet.</p>{% endfor %}
+</div>
+{% endblock %}

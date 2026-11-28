@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, availability_pill %}
+{% block title %}{{ course.title }} · {{ config.SITE_NAME }}{% endblock %}
+{% block meta_description %}{{ course.summary }}{% endblock %}
+{% block content %}
+<div class="container grid-2">
+  <div class="stack">
+    <div><span class="pill">Scheduled Cohort Course</span> <span class="pill grey">{{ course.skill_level }}</span>
+      {% if not course.is_published %}<span class="pill amber">Draft — only admins can see this</span>{% endif %}</div>
+    <h1>{{ course.title }}</h1>
+    {% if course.subtitle %}<p class="lead muted">{{ course.subtitle }}</p>{% endif %}
+
+    <section>{{ course.description|paragraphs }}</section>
+
+    {% if course.objectives|lines %}
+      <section><h2>What you'll be able to do</h2>
+        <ul class="checklist">{% for o in course.objectives|lines %}<li>{{ o }}</li>{% endfor %}</ul></section>
+    {% endif %}
+
+    <section class="row">
+      {% if course.audience %}<div class="card"><h3>Who it's for</h3><p class="muted">{{ course.audience }}</p></div>{% endif %}
+      {% if course.prerequisites %}<div class="card"><h3>Prerequisites</h3><p class="muted">{{ course.prerequisites }}</p></div>{% endif %}
+    </section>
+
+    {% if chapters %}
+      <section><h2>Curriculum</h2>
+        <ol class="curriculum">
+          {% for ch in chapters %}
+            <li><span><strong>{{ loop.index }}. {{ ch.title }}</strong>{% if ch.summary %}<br><span class="small muted">{{ ch.summary }}</span>{% endif %}</span>
+              <span class="pill {{ 'green' if ch.delivery == 'live' else 'grey' }}">{{ 'Live session' if ch.delivery == 'live' else 'Supplementary' }}</span></li>
+          {% endfor %}
+        </ol></section>
+    {% endif %}
+
+    <section class="card"><h3>Your instructor</h3><p>{{ content.ABOUT_SHORT }}</p>
+      <a href="{{ url_for('public.about') }}">More about Suman →</a></section>
+  </div>
+
+  <aside>
+    <div class="sticky stack">
+      {% for item in cohorts %}
+        {% set c, av = item.cohort, item.availability %}
+        <div class="card stack" id="cohort-{{ c.id }}">
+          <div>{{ availability_pill(av) }}</div>
+          <h3>{{ c.name }}</h3>
+          <p class="price">{{ c.price_pence|money }}</p>
+          <p class="small"><strong>{{ c.start_date|nicedate }} – {{ c.end_date|nicedate }}</strong><br>
+            {{ c.schedule_summary }}<br>{{ course.live_platform }}</p>
+          <p class="small">Limited to {{ av.capacity }} students.
+            {% if av.state == 'open' %}<span class="seats">{{ av.seats_left }} seat{{ 's' if av.seats_left != 1 }} remaining!</span>{% endif %}</p>
+          {% if c.enrollment_deadline %}<p class="small muted">Enroll by {{ c.enrollment_deadline|localtime }}</p>{% endif %}
+
+          {% if item.enrolled %}
+            <a class="btn btn-success" href="{{ url_for('student.course', cohort_id=c.id) }}">You're enrolled — go to course</a>
+          {% elif av.can_enroll %}
+            <form method="post" action="{{ url_for('payments.enroll', cohort_id=c.id) }}">{{ csrf() }}
+              <button class="btn" type="submit">{{ av.cta_label }}</button></form>
+            {% if not g.user %}<p class="small muted">You'll be asked to log in or register first.</p>{% endif %}
+          {% elif av.state == 'full' %}
+            <button class="btn" disabled>Sold Out</button>
+            <p class="small"><a href="{{ url_for('public.contact') }}">Contact me</a> to join the waitlist.</p>
+          {% else %}
+            <button class="btn" disabled>{{ av.cta_label }}</button>
+          {% endif %}
+
+          {% if item.sessions %}
+            <details><summary class="small">See all {{ item.sessions|length }} live class dates</summary>
+              <ul class="small">{% for s in item.sessions %}<li>{{ s.starts_at|localtime }}</li>{% endfor %}</ul>
+              <p class="small muted">Times shown in {{ g.user.timezone if g.user else config.DEFAULT_TIMEZONE }}.</p>
+            </details>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="card"><h3>No upcoming cohort yet</h3>
+          <p class="muted">The next cohort hasn't been scheduled. <a href="{{ url_for('public.contact') }}">Ask to be notified</a>.</p></div>
+      {% endfor %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

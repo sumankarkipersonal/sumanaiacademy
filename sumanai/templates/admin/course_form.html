@@ -1,0 +1,32 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block admin %}
+<div class="stack">
+  <h1>{{ 'Edit course' if course else 'New course' }}</h1>
+  <form class="form card" method="post" novalidate>
+    {{ csrf() }}
+    {{ field("title", "Course title", form, errors) }}
+    <div class="row">
+      {{ field("slug", "URL slug (leave blank to generate)", form, errors, required=false) }}
+      {{ field("topic", "Topic", form, errors, required=false, attrs='placeholder="e.g. Foundations of AI"') }}
+    </div>
+    {{ field("subtitle", "Subtitle", form, errors, required=false) }}
+    {{ field("summary", "Short summary (shown on course cards)", form, errors, required=false, attrs='maxlength="300"') }}
+    {{ field("description", "Detailed description (blank line = new paragraph)", form, errors, type="textarea", required=false) }}
+    {{ field("objectives", "Learning objectives (one per line)", form, errors, type="textarea", required=false) }}
+    <div class="row">
+      {{ field("audience", "Who it's for", form, errors, type="textarea", required=false) }}
+      {{ field("prerequisites", "Prerequisites", form, errors, type="textarea", required=false) }}
+    </div>
+    <div class="row">
+      <div><label for="skill_level">Skill level</label>
+        <select id="skill_level" name="skill_level">
+          {% for l in levels %}<option {{ 'selected' if form.get('skill_level') == l }}>{{ l }}</option>{% endfor %}
+        </select></div>
+      {{ field("live_platform", "How live classes run", form, errors, required=false, attrs='placeholder="Interactive live sessions via Zoom"') }}
+    </div>
+    <label><input type="checkbox" name="is_published" value="1" {{ 'checked' if form.get('is_published') }}> Published (visible on the public site)</label>
+    <div><button class="btn" type="submit">Save course</button></div>
+  </form>
+</div>
+{% endblock %}

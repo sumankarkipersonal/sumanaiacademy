@@ -1,0 +1,108 @@
+"""Public-facing pages: home, about, courses, course landing page, contact."""
+import os
+
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+
+from . import content
+from .db import execute, is_enrolled, query
+from .enrollment import cohort_availability
+from .security import EMAIL_RE
+from .timeutil import utcnow, utcnow_iso
+
+bp = Blueprint("public", __name__)
+
+
+def _upcoming_cohorts(course_id: int | None = None):
+    sql = (
+        "SELECT ch.*, c.slug, c.title AS course_title, c.summary AS course_summary, c.skill_level "
+        "FROM cohorts ch JOIN courses c ON c.id = ch.course_id "
+        "WHERE c.is_published = 1 AND ch.status != 'draft' AND ch.end_date >= ?"
+    )
+    params = [utcnow().date().isoformat()]
+    if course_id is not None:
+        sql += " AND ch.course_id = ?"
+        params.append(course_id)
+    return query(sql + " ORDER BY ch.start_date", params)
+
+
+def social_links():
+    return {label: os.environ.get(key, "") for label, key in content.SOCIAL_ENV_KEYS.items() if os.environ.get(key)}
+
+
+@bp.get("/")
+def home():
+    cohorts = [(c, cohort_availability(c)) for c in _upcoming_cohorts()[:4]]
+    return render_template("public/home.html", cohorts=cohorts, content=content)
+
+
+@bp.get("/about")
+def about():
+    return render_template("public/about.html", content=content, social=social_links())
+
+
+@bp.get("/courses")
+def courses():
+    q = request.args.get("q", "").strip()
+    level = request.args.get("level", "")
+    sql = "SELECT * FROM courses WHERE is_published = 1"
+    params: list = []
+    if q:
+        sql += " AND (title LIKE ? OR summary LIKE ? OR topic LIKE ?)"
+        params += [f"%{q}%"] * 3
+    if level in {"Beginner", "Intermediate", "Advanced"}:
+        sql += " AND skill_level = ?"
+        params.append(level)
+    rows = query(sql + " ORDER BY title", params)
+    listing = []
+    for course in rows:
+        upcoming = _upcoming_cohorts(course["id"])
+        listing.append((course, upcoming[0] if upcoming else None))
+    return render_template("public/courses.html", listing=listing, q=q, level=level)
+
+
+@bp.get("/courses/<slug>")
+def course_detail(slug):
+    course = query("SELECT * FROM courses WHERE slug = ?", (slug,), one=True)
+    if course is None or (not course["is_published"] and not (g.user and g.user["role"] == "admin")):
+        abort(404)
+    chapters = query("SELECT * FROM chapters WHERE course_id = ? ORDER BY position, id", (course["id"],))
+    cohorts = []
+    for cohort in _upcoming_cohorts(course["id"]):
+        sessions = query(
+            "SELECT * FROM live_sessions WHERE cohort_id = ? AND status = 'scheduled' ORDER BY starts_at",
+            (cohort["id"],),
+        )
+        enrolled = bool(g.user) and is_enrolled(g.user["id"], cohort["id"])
+        cohorts.append({"cohort": cohort, "availability": cohort_availability(cohort),
+                        "sessions": sessions, "enrolled": enrolled})
+    return render_template("public/course_detail.html", course=course, chapters=chapters,
+                           cohorts=cohorts, content=content)
+
+
+@bp.route("/contact", methods=["GET", "POST"])
+def contact():
+    errors, form = {}, request.form
+    if request.method == "POST":
+        # Honeypot: real users never see or fill this field.
+        if form.get("website"):
+            return redirect(url_for("public.contact"))
+        name, email = form.get("name", "").strip(), form.get("email", "").strip()
+        subject, message = form.get("subject", "").strip(), form.get("message", "").strip()
+        if not name:
+            errors["name"] = "Please enter your name."
+        if not EMAIL_RE.match(email):
+            errors["email"] = "Please enter a valid email address."
+        if not subject:
+            errors["subject"] = "Please add a subject."
+        if len(message) < 10:
+            errors["message"] = "Please write a little more (at least 10 characters)."
+        if len(message) > 5000:
+            errors["message"] = "Please keep your message under 5,000 characters."
+        if not errors:
+            execute(
+                "INSERT INTO contact_messages (name, email, subject, message, created_at) VALUES (?, ?, ?, ?, ?)",
+                (name, email, subject[:200], message, utcnow_iso()),
+            )
+            flash("Thanks! Your message has been sent — I'll reply by email.", "success")
+            return redirect(url_for("public.contact"))
+    return render_template("public/contact.html", errors=errors, form=form, content=content, social=social_links())

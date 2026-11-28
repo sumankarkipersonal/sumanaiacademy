@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Test checkout · {{ config.SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="narrow stack">
+  <div class="flash warning"><strong>Test mode.</strong> No real payment is taken. Set <code>PAYMENT_GATEWAY=stripe</code> to use Stripe Checkout.</div>
+  <div class="card stack">
+    <h1>Checkout</h1>
+    <p>{{ cohort.name }}</p>
+    <p class="price">{{ order.amount_pence|money }}</p>
+    {% if order.status == 'pending' %}
+      <form method="post" class="actions">{{ csrf() }}
+        <button class="btn btn-success" name="action" value="pay" type="submit">Simulate successful payment</button>
+        <button class="btn btn-ghost" name="action" value="cancel" type="submit">Cancel</button>
+      </form>
+    {% else %}
+      <p class="muted">This order is already {{ order.status }}.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
