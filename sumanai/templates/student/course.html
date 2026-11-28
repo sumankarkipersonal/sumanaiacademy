@@ -5,6 +5,11 @@
   <p class="small"><a href="{{ url_for('student.dashboard') }}">← My Courses</a></p>
   <h1>{{ cohort.course_title }}</h1>
   <p class="muted">{{ cohort.name }} · {{ cohort.schedule_summary }} · {{ cohort.live_platform }}</p>
+  <nav class="tabs">
+    <a href="{{ url_for('learn.overview', slug=cohort.slug) }}">Course</a>
+    <a class="active" href="{{ url_for('student.course', cohort_id=cohort.id) }}">Live sessions</a>
+    <a href="{{ url_for('learn.grades', slug=cohort.slug) }}">Grades</a>
+  </nav>
 
   <section id="live">
     <h2>Live sessions</h2>
@@ -45,7 +50,7 @@
   </section>
 
   <section id="materials">
-    <h2>Course materials</h2>
+    <h2>Downloads by chapter</h2>
     {% for item in chapters %}
       <div class="card">
         <h3>{{ loop.index }}. {{ item.chapter.title }}

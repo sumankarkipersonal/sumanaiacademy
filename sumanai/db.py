@@ -29,9 +29,43 @@ def close_db(_exc=None) -> None:
         conn.close()
 
 
-def init_db() -> None:
-    schema = (Path(__file__).parent / "schema.sql").read_text()
-    get_db().executescript(schema)
+MIGRATIONS_DIR = Path(__file__).parent / "migrations"
+
+
+def init_db() -> list[str]:
+    """Apply any pending migrations in order. Safe to run on every deploy.
+    Returns the names of migrations applied."""
+    conn = get_db()
+    conn.execute("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)")
+    applied = {r["name"] for r in conn.execute("SELECT name FROM schema_migrations")}
+    # A Phase 1 database predates the migrations table: its tables already match 0001.
+    legacy = conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'").fetchone()
+    if not applied and legacy:
+        conn.execute("INSERT INTO schema_migrations VALUES ('0001_initial', datetime('now'))")
+        applied.add("0001_initial")
+
+    done = []
+    for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
+        name = path.stem
+        if name in applied:
+            continue
+        sql = path.read_text()
+        conn.execute("PRAGMA foreign_keys = OFF")  # required for table rebuilds; must be outside a transaction
+        try:
+            conn.executescript(
+                f"BEGIN;\n{sql}\n;INSERT INTO schema_migrations VALUES ('{name}', datetime('now'));\nCOMMIT;"
+            )
+        except Exception:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.execute("PRAGMA foreign_keys = ON")
+        problems = conn.execute("PRAGMA foreign_key_check").fetchall()
+        if problems:
+            raise RuntimeError(f"Migration {name} left foreign-key violations: {[tuple(p) for p in problems]}")
+        done.append(name)
+    return done
 
 
 def query(sql: str, params=(), one: bool = False):

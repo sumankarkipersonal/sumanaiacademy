@@ -3,8 +3,15 @@
 {% block content %}
 <div class="container stack">
   <h1>Courses</h1>
-  <form class="row" method="get" role="search">
+  <form class="filters" method="get" role="search">
     <div><label for="q">Search</label><input id="q" type="text" name="q" value="{{ q }}" placeholder="e.g. Python, machine learning"></div>
+    <div><label for="topic">Topic</label>
+      <select id="topic" name="topic"><option value="">All topics</option>
+        {% for t in topics %}<option {{ 'selected' if topic == t }}>{{ t }}</option>{% endfor %}</select></div>
+    <div><label for="type">Course type</label>
+      <select id="type" name="type"><option value="">All types</option>
+        <option value="self_paced" {{ 'selected' if ctype == 'self_paced' }}>Self-Paced</option>
+        <option value="cohort" {{ 'selected' if ctype == 'cohort' }}>Scheduled Cohort</option></select></div>
     <div><label for="level">Skill level</label>
       <select id="level" name="level">
         <option value="">All levels</option>
@@ -22,13 +29,16 @@
             <span class="pill grey">{{ course.skill_level }}</span></div>
           <h3><a href="{{ url_for('public.course_detail', slug=course.slug) }}">{{ course.title }}</a></h3>
           <p class="muted">{{ course.summary }}</p>
-          {% if next_cohort %}
+          {% if course.course_type == 'self_paced' %}
+            <p><span class="price">{{ course.price_pence|money }}</span><br>
+              <span class="small">Enroll any time{% if course.est_hours %} · about {{ course.est_hours }} hours{% endif %}</span></p>
+          {% elif next_cohort %}
             <p><span class="price">{{ next_cohort.price_pence|money }}</span><br>
               <span class="small">Next cohort starts {{ next_cohort.start_date|nicedate }}</span></p>
           {% else %}
             <p class="small muted">No cohort scheduled yet.</p>
           {% endif %}
-          <a class="btn btn-outline" href="{{ url_for('public.course_detail', slug=course.slug) }}">View upcoming cohorts</a>
+          <a class="btn btn-outline" href="{{ url_for('public.course_detail', slug=course.slug) }}">{{ 'Learn more' if course.course_type == 'self_paced' else 'View upcoming cohorts' }}</a>
         </article>
       {% endfor %}
     </div>

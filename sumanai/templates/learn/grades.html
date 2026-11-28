@@ -1,0 +1,35 @@
+{% extends "learn/_player.html" %}
+{% block page_title %}My grades{% endblock %}
+{% block player %}
+<h1>My grades</h1>
+<h2>Quizzes</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Quiz</th><th>Best score</th><th>Attempts</th><th>Result</th></tr></thead>
+  <tbody>
+  {% for item in quizzes %}
+    <tr><td><a href="{{ url_for('learn.quiz', slug=course.slug, quiz_id=item.quiz.id) }}">{{ item.quiz.title }}</a></td>
+      <td>{% if item.best %}{{ item.best.score }}/{{ item.best.max_score }}{% else %}—{% endif %}</td>
+      <td>{{ item.attempts }}{% if item.quiz.max_attempts %} / {{ item.quiz.max_attempts }}{% endif %}</td>
+      <td>{% if item.best and item.best.passed %}<span class="pill green">Passed</span>
+          {% elif item.best %}<span class="pill amber">Not yet passed</span>{% else %}<span class="pill grey">Not started</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted">No quizzes in this course.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+
+<h2>Assignments</h2>
+<div class="stack">
+{% for item in assignments %}
+  <div class="card">
+    <div class="actions" style="margin:0; justify-content: space-between">
+      <a href="{{ url_for('learn.assignment', slug=course.slug, assignment_id=item.a.id) }}"><strong>{{ item.a.title }}</strong></a>
+      <span>{% if item.status == 'graded' %}<strong>{{ item.sub.grade }}/{{ item.a.max_points }}</strong>
+        {% elif item.status == 'overdue' %}<span class="pill red">Overdue</span>
+        {% elif item.status == 'not_submitted' %}<span class="pill grey">Not submitted</span>
+        {% else %}<span class="pill {{ 'amber' if item.status == 'late' else '' }}">Awaiting grade{{ ' (late)' if item.status == 'late' }}</span>{% endif %}</span>
+    </div>
+    {% if item.due %}<p class="small muted">Due {{ item.due|localtime }}</p>{% endif %}
+    {% if item.feedback %}<div class="prose small"><strong>Feedback from Suman</strong>{{ item.feedback }}</div>{% endif %}
+  </div>
+{% else %}<p class="muted">No assignments in this course.</p>{% endfor %}
+</div>
+{% endblock %}

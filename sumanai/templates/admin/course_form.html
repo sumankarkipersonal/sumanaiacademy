@@ -5,10 +5,20 @@
   <h1>{{ 'Edit course' if course else 'New course' }}</h1>
   <form class="form card" method="post" novalidate>
     {{ csrf() }}
+    <fieldset class="type-choice">
+      <legend><strong>Course type</strong></legend>
+      {% for value, label in course_types.items() %}
+        <label class="radio-card"><input type="radio" name="course_type" value="{{ value }}" {{ 'checked' if form.get('course_type') == value }}>
+          <span><strong>{{ label }}</strong><br><span class="small muted">{{ 'Live classes on set dates, sold per cohort with limited seats.' if value == 'cohort' else 'Pre-recorded lessons, enroll and learn any time.' }}</span></span></label>
+      {% endfor %}
+      {% if errors.course_type %}<div class="field-error">{{ errors.course_type }}</div>{% endif %}
+    </fieldset>
+
     {{ field("title", "Course title", form, errors) }}
     <div class="row">
       {{ field("slug", "URL slug (leave blank to generate)", form, errors, required=false) }}
-      {{ field("topic", "Topic", form, errors, required=false, attrs='placeholder="e.g. Foundations of AI"') }}
+      {{ field("topic", "Topic", form, errors, required=false, attrs='placeholder="e.g. Foundations of AI" list="topics"') }}
+      <datalist id="topics"><option>Foundations of AI</option><option>Python for Data Science</option><option>Full-Stack Web Development</option></datalist>
     </div>
     {{ field("subtitle", "Subtitle", form, errors, required=false) }}
     {{ field("summary", "Short summary (shown on course cards)", form, errors, required=false, attrs='maxlength="300"') }}
@@ -23,8 +33,37 @@
         <select id="skill_level" name="skill_level">
           {% for l in levels %}<option {{ 'selected' if form.get('skill_level') == l }}>{{ l }}</option>{% endfor %}
         </select></div>
+      {{ field("preview_video_url", "Preview video (YouTube/Vimeo, optional)", form, errors, type="url", required=false) }}
+    </div>
+
+    <div class="card soft" data-show-for="self_paced">
+      <h3>Self-paced settings</h3>
+      <div class="row">
+        {{ field("price", "Price (" ~ config.CURRENCY ~ ")", form, errors, type="number", required=false, attrs='step="0.01" min="0"') }}
+        {{ field("est_hours", "Estimated hours to complete", form, errors, type="number", required=false, attrs='min="0"') }}
+      </div>
+    </div>
+
+    <div class="card soft" data-show-for="cohort">
+      <h3>Cohort template</h3>
+      <p class="small muted">Used to auto-generate each new cohort's live class schedule. Times are in {{ config.DEFAULT_TIMEZONE }}. Each cohort sets its own price.</p>
+      <div><label>Class days</label>
+        <div class="actions" style="margin:0">
+          {% for name in weekday_names %}
+            <label class="chip"><input type="checkbox" name="tpl_weekdays" value="{{ loop.index0 }}" {{ 'checked' if loop.index0 in selected_days }}> {{ name }}</label>
+          {% endfor %}
+        </div></div>
+      <div class="row">
+        {{ field("tpl_start_time", "Start time", form, errors, type="time", required=false) }}
+        {{ field("tpl_duration_minutes", "Class length (minutes)", form, errors, type="number", required=false, attrs='min="15" max="600"') }}
+      </div>
+      <div class="row">
+        {{ field("tpl_weeks", "Number of weeks", form, errors, type="number", required=false, attrs='min="1" max="52"') }}
+        {{ field("default_capacity", "Default seats per cohort", form, errors, type="number", required=false, attrs='min="1"') }}
+      </div>
       {{ field("live_platform", "How live classes run", form, errors, required=false, attrs='placeholder="Interactive live sessions via Zoom"') }}
     </div>
+
     <label><input type="checkbox" name="is_published" value="1" {{ 'checked' if form.get('is_published') }}> Published (visible on the public site)</label>
     <div><button class="btn" type="submit">Save course</button></div>
   </form>

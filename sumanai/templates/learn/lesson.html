@@ -1,0 +1,32 @@
+{% extends "learn/_player.html" %}
+{% from "_macros.html" import csrf %}
+{% block page_title %}{{ lesson.title }}{% endblock %}
+{% block player %}
+<p class="small muted">{{ lesson.chapter_title }}{% if lesson.duration_minutes %} · {{ lesson.duration_minutes }} min{% endif %}</p>
+<h1>{{ lesson.title }}</h1>
+{% if preview_only %}
+  <div class="flash info">You're viewing a free preview. <a href="{{ url_for('public.course_detail', slug=course.slug) }}">Enroll</a> to unlock the full course.</div>
+{% endif %}
+{% if embed %}
+  <div class="video"><iframe src="{{ embed }}" title="{{ lesson.title }}" allow="fullscreen; picture-in-picture" loading="lazy"></iframe></div>
+{% endif %}
+<article class="prose">{{ body }}</article>
+
+{% if not preview_only %}
+<div class="card actions" style="justify-content: space-between; align-items: center">
+  <div>{% if prev_id %}<a class="btn btn-ghost" href="{{ url_for('learn.lesson', slug=course.slug, lesson_id=prev_id) }}">← Previous</a>{% endif %}</div>
+  <div class="actions" style="margin:0">
+    {% if done %}
+      <span class="pill green">✓ Completed</span>
+      <form class="inline" method="post" action="{{ url_for('learn.lesson_complete', slug=course.slug, lesson_id=lesson.id) }}">{{ csrf() }}
+        <input type="hidden" name="done" value="0"><button class="link-btn small">Mark as not done</button></form>
+      {% if next_id %}<a class="btn" href="{{ url_for('learn.lesson', slug=course.slug, lesson_id=next_id) }}">Next lesson →</a>{% endif %}
+    {% else %}
+      <form class="inline" method="post" action="{{ url_for('learn.lesson_complete', slug=course.slug, lesson_id=lesson.id) }}">{{ csrf() }}
+        {% if next_id %}<input type="hidden" name="next_id" value="{{ next_id }}">{% endif %}
+        <button class="btn btn-success">Mark complete{{ ' & continue →' if next_id }}</button></form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

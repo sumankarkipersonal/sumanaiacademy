@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Blog · {{ config.SITE_NAME }}{% endblock %}
+{% block meta_description %}Tutorials and insights on AI, Python and Web Development from Suman Karki.{% endblock %}
+{% block content %}
+<div class="container stack">
+  <h1>Blog</h1>
+  <p class="muted">Tutorials, learning paths and notes on AI, Python and Web Development.</p>
+  <form class="row" method="get" role="search">
+    <div><label for="q">Search posts</label><input id="q" name="q" value="{{ q }}"></div>
+    <div><label for="category">Category</label>
+      <select id="category" name="category"><option value="">All categories</option>
+        {% for c in categories %}<option {{ 'selected' if c == category }}>{{ c }}</option>{% endfor %}</select></div>
+    <div><button class="btn">Search</button></div>
+  </form>
+  {% if tag %}<p>Tagged <span class="pill">{{ tag }}</span> · <a href="{{ url_for('blog.index') }}">clear</a></p>{% endif %}
+  <div class="stack">
+    {% for p in posts %}
+      <article class="card">
+        <p class="post-meta">{{ p.published_at|localtime('%d %b %Y') }}{% if p.category %} · {{ p.category }}{% endif %}</p>
+        <h2 style="margin:.2rem 0"><a href="{{ url_for('blog.post', slug=p.slug) }}">{{ p.title }}</a></h2>
+        <p class="muted">{{ p.excerpt }}</p>
+      </article>
+    {% else %}
+      <p class="muted">No posts found.</p>
+    {% endfor %}
+  </div>
+  <div class="actions">
+    {% if page > 1 %}<a class="btn btn-ghost" href="{{ url_for('blog.index', q=q, category=category, tag=tag, page=page - 1) }}">← Newer</a>{% endif %}
+    {% if has_more %}<a class="btn btn-ghost" href="{{ url_for('blog.index', q=q, category=category, tag=tag, page=page + 1) }}">Older →</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -3,12 +3,18 @@
 {% block title %}{{ course.title }} · {{ config.SITE_NAME }}{% endblock %}
 {% block meta_description %}{{ course.summary }}{% endblock %}
 {% block content %}
+{% set self_paced = course.course_type == 'self_paced' %}
 <div class="container grid-2">
   <div class="stack">
-    <div><span class="pill">Scheduled Cohort Course</span> <span class="pill grey">{{ course.skill_level }}</span>
+    <div><span class="pill">{{ 'Self-Paced Learning' if self_paced else 'Scheduled Cohort Course' }}</span>
+      <span class="pill grey">{{ course.skill_level }}</span>
       {% if not course.is_published %}<span class="pill amber">Draft — only admins can see this</span>{% endif %}</div>
     <h1>{{ course.title }}</h1>
     {% if course.subtitle %}<p class="lead muted">{{ course.subtitle }}</p>{% endif %}
+
+    {% if preview_embed %}
+      <div class="video"><iframe src="{{ preview_embed }}" title="Course preview" allow="fullscreen; picture-in-picture" loading="lazy"></iframe></div>
+    {% endif %}
 
     <section>{{ course.description|paragraphs }}</section>
 
@@ -22,12 +28,19 @@
       {% if course.prerequisites %}<div class="card"><h3>Prerequisites</h3><p class="muted">{{ course.prerequisites }}</p></div>{% endif %}
     </section>
 
-    {% if chapters %}
+    {% if outline %}
       <section><h2>Curriculum</h2>
+        {% if lesson_count %}<p class="small muted">{{ outline|length }} chapters · {{ lesson_count }} lessons</p>{% endif %}
         <ol class="curriculum">
-          {% for ch in chapters %}
-            <li><span><strong>{{ loop.index }}. {{ ch.title }}</strong>{% if ch.summary %}<br><span class="small muted">{{ ch.summary }}</span>{% endif %}</span>
-              <span class="pill {{ 'green' if ch.delivery == 'live' else 'grey' }}">{{ 'Live session' if ch.delivery == 'live' else 'Supplementary' }}</span></li>
+          {% for item in outline %}
+            {% set ch = item.chapter %}
+            <li><span><strong>{{ loop.index }}. {{ ch.title }}</strong>{% if ch.summary %}<br><span class="small muted">{{ ch.summary }}</span>{% endif %}
+              {% if item.lessons %}<br><span class="small">
+                {% for l in item.lessons %}
+                  {% if l.lesson.is_preview %}<a href="{{ url_for('learn.lesson', slug=course.slug, lesson_id=l.lesson.id) }}">▶ {{ l.lesson.title }} (free preview)</a>
+                  {% else %}<span class="muted">{{ l.lesson.title }}</span>{% endif %}{{ ' · ' if not loop.last }}
+                {% endfor %}</span>{% endif %}</span>
+              {% if not self_paced %}<span class="pill {{ 'green' if ch.delivery == 'live' else 'grey' }}">{{ 'Live session' if ch.delivery == 'live' else 'Supplementary' }}</span>{% endif %}</li>
           {% endfor %}
         </ol></section>
     {% endif %}
@@ -38,42 +51,59 @@
 
   <aside>
     <div class="sticky stack">
-      {% for item in cohorts %}
-        {% set c, av = item.cohort, item.availability %}
-        <div class="card stack" id="cohort-{{ c.id }}">
-          <div>{{ availability_pill(av) }}</div>
-          <h3>{{ c.name }}</h3>
-          <p class="price">{{ c.price_pence|money }}</p>
-          <p class="small"><strong>{{ c.start_date|nicedate }} – {{ c.end_date|nicedate }}</strong><br>
-            {{ c.schedule_summary }}<br>{{ course.live_platform }}</p>
-          <p class="small">Limited to {{ av.capacity }} students.
-            {% if av.state == 'open' %}<span class="seats">{{ av.seats_left }} seat{{ 's' if av.seats_left != 1 }} remaining!</span>{% endif %}</p>
-          {% if c.enrollment_deadline %}<p class="small muted">Enroll by {{ c.enrollment_deadline|localtime }}</p>{% endif %}
-
-          {% if item.enrolled %}
-            <a class="btn btn-success" href="{{ url_for('student.course', cohort_id=c.id) }}">You're enrolled — go to course</a>
-          {% elif av.can_enroll %}
-            <form method="post" action="{{ url_for('payments.enroll', cohort_id=c.id) }}">{{ csrf() }}
-              <button class="btn" type="submit">{{ av.cta_label }}</button></form>
-            {% if not g.user %}<p class="small muted">You'll be asked to log in or register first.</p>{% endif %}
-          {% elif av.state == 'full' %}
-            <button class="btn" disabled>Sold Out</button>
-            <p class="small"><a href="{{ url_for('public.contact') }}">Contact me</a> to join the waitlist.</p>
+      {% if self_paced %}
+        <div class="card stack">
+          <span class="pill green">Self-Paced Learning</span>
+          <p class="price">{{ course.price_pence|money }}</p>
+          <p class="small">Enroll any time and learn at your own pace.
+            {% if course.est_hours %}<br><strong>About {{ course.est_hours }} hours</strong> to complete.{% endif %}
+            {% if lesson_count %}<br>{{ lesson_count }} lessons with quizzes.{% endif %}</p>
+          {% if enrolled_self_paced %}
+            <a class="btn btn-success" href="{{ url_for('learn.overview', slug=course.slug) }}">You're enrolled — continue learning</a>
           {% else %}
-            <button class="btn" disabled>{{ av.cta_label }}</button>
-          {% endif %}
-
-          {% if item.sessions %}
-            <details><summary class="small">See all {{ item.sessions|length }} live class dates</summary>
-              <ul class="small">{% for s in item.sessions %}<li>{{ s.starts_at|localtime }}</li>{% endfor %}</ul>
-              <p class="small muted">Times shown in {{ g.user.timezone if g.user else config.DEFAULT_TIMEZONE }}.</p>
-            </details>
+            <form method="post" action="{{ url_for('payments.enroll_self_paced', course_id=course.id) }}">{{ csrf() }}
+              <button class="btn" type="submit">Enroll Now</button></form>
+            {% if not g.user %}<p class="small muted">You'll be asked to log in or register first.</p>{% endif %}
           {% endif %}
         </div>
       {% else %}
-        <div class="card"><h3>No upcoming cohort yet</h3>
-          <p class="muted">The next cohort hasn't been scheduled. <a href="{{ url_for('public.contact') }}">Ask to be notified</a>.</p></div>
-      {% endfor %}
+        {% for item in cohorts %}
+          {% set c, av = item.cohort, item.availability %}
+          <div class="card stack" id="cohort-{{ c.id }}">
+            <div>{{ availability_pill(av) }}</div>
+            <h3>{{ c.name }}</h3>
+            <p class="price">{{ c.price_pence|money }}</p>
+            <p class="small"><strong>{{ c.start_date|nicedate }} – {{ c.end_date|nicedate }}</strong><br>
+              {{ c.schedule_summary }}<br>{{ course.live_platform }}</p>
+            <p class="small">Limited to {{ av.capacity }} students.
+              {% if av.state == 'open' %}<span class="seats">{{ av.seats_left }} seat{{ 's' if av.seats_left != 1 }} remaining!</span>{% endif %}</p>
+            {% if c.enrollment_deadline %}<p class="small muted">Enroll by {{ c.enrollment_deadline|localtime }}</p>{% endif %}
+
+            {% if item.enrolled %}
+              <a class="btn btn-success" href="{{ url_for('student.course', cohort_id=c.id) }}">You're enrolled — go to course</a>
+            {% elif av.can_enroll %}
+              <form method="post" action="{{ url_for('payments.enroll', cohort_id=c.id) }}">{{ csrf() }}
+                <button class="btn" type="submit">{{ av.cta_label }}</button></form>
+              {% if not g.user %}<p class="small muted">You'll be asked to log in or register first.</p>{% endif %}
+            {% elif av.state == 'full' %}
+              <button class="btn" disabled>Sold Out</button>
+              <p class="small"><a href="{{ url_for('public.contact') }}">Contact me</a> to join the waitlist.</p>
+            {% else %}
+              <button class="btn" disabled>{{ av.cta_label }}</button>
+            {% endif %}
+
+            {% if item.sessions %}
+              <details><summary class="small">See all {{ item.sessions|length }} live class dates</summary>
+                <ul class="small">{% for s in item.sessions %}<li>{{ s.starts_at|localtime }}</li>{% endfor %}</ul>
+                <p class="small muted">Times shown in {{ g.user.timezone if g.user else config.DEFAULT_TIMEZONE }}.</p>
+              </details>
+            {% endif %}
+          </div>
+        {% else %}
+          <div class="card"><h3>No upcoming cohort yet</h3>
+            <p class="muted">The next cohort hasn't been scheduled. <a href="{{ url_for('public.contact') }}">Ask to be notified</a>.</p></div>
+        {% endfor %}
+      {% endif %}
     </div>
   </aside>
 </div>

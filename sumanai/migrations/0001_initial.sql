@@ -2,7 +2,7 @@
 -- Written in portable SQL so it can move to PostgreSQL with minimal change.
 -- All timestamps are stored as UTC ISO-8601 strings; money is stored in minor units (pence).
 
-PRAGMA foreign_keys = ON;
+
 
 CREATE TABLE IF NOT EXISTS users (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -1,0 +1,42 @@
+{% extends "learn/_player.html" %}
+{% from "_macros.html" import csrf %}
+{% block page_title %}{{ quiz.title }}{% endblock %}
+{% block player %}
+<h1>{{ quiz.title }}</h1>
+{% if quiz.description %}<p class="muted">{{ quiz.description }}</p>{% endif %}
+<p class="small muted">{{ questions|length }} question{{ 's' if questions|length != 1 }} · pass mark {{ quiz.pass_percent }}% ·
+  {% if remaining is none %}unlimited attempts{% else %}{{ remaining }} attempt{{ 's' if remaining != 1 }} left{% endif %}</p>
+
+{% if attempts %}
+  <div class="card"><h3>Your attempts</h3>
+    <ul>{% for a in attempts %}
+      <li><a href="{{ url_for('learn.quiz_attempt', slug=course.slug, quiz_id=quiz.id, attempt_id=a.id) }}">{{ a.created_at|localtime('%d %b, %H:%M') }}</a>:
+        {{ a.score }}/{{ a.max_score }} {% if a.passed %}<span class="pill green">Passed</span>{% else %}<span class="pill amber">Not yet</span>{% endif %}</li>
+    {% endfor %}</ul></div>
+{% endif %}
+
+{% if remaining == 0 %}
+  <p class="muted">You've used all your attempts for this quiz.</p>
+{% elif not questions %}
+  <p class="muted">This quiz has no questions yet.</p>
+{% else %}
+  <form class="form card" method="post">{{ csrf() }}
+    {% for q in questions %}
+      <fieldset class="question" style="border-top:0;border-right:0;border-bottom:0">
+        <legend><strong>{{ loop.index }}. {{ q.prompt|md_inline }}</strong> <span class="small muted">({{ q.points }} pt{{ 's' if q.points != 1 }})</span></legend>
+        {% if q.kind == 'short_answer' %}
+          <input name="q{{ q.id }}" maxlength="500" autocomplete="off" aria-label="Your answer">
+        {% elif q.kind == 'true_false' %}
+          <label class="option"><input type="radio" name="q{{ q.id }}" value="true" required> True</label>
+          <label class="option"><input type="radio" name="q{{ q.id }}" value="false"> False</label>
+        {% else %}
+          {% for opt in options_of(q) %}
+            <label class="option"><input type="radio" name="q{{ q.id }}" value="{{ loop.index0 }}" {{ 'required' if loop.first }}> {{ opt|md_inline }}</label>
+          {% endfor %}
+        {% endif %}
+      </fieldset>
+    {% endfor %}
+    <div><button class="btn" type="submit">Submit answers</button></div>
+  </form>
+{% endif %}
+{% endblock %}

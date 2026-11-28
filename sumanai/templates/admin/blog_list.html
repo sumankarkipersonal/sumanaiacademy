@@ -1,0 +1,20 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
+    <h1 style="margin:0">Blog posts</h1>
+    <a class="btn" href="{{ url_for('admin_lms.blog_form') }}">+ New post</a>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Title</th><th>Category</th><th>Status</th><th>Updated</th><th></th></tr></thead>
+    <tbody>{% for p in posts %}
+      <tr><td><a href="{{ url_for('admin_lms.blog_form', post_id=p.id) }}">{{ p.title }}</a></td><td>{{ p.category }}</td>
+        <td><span class="pill {{ 'green' if p.status == 'published' else 'grey' }}">{{ p.status }}</span></td>
+        <td>{{ p.updated_at|localtime('%d %b %Y') }}</td>
+        <td><a href="{{ url_for('blog.post', slug=p.slug) }}">view</a> ·
+          <form class="inline" method="post" action="{{ url_for('admin_lms.blog_delete', post_id=p.id) }}" data-confirm="Delete this post?">{{ csrf() }}<button class="link-btn">delete</button></form></td></tr>
+    {% else %}<tr><td colspan="5" class="muted">No posts yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

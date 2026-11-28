@@ -6,7 +6,7 @@
   <div class="flash warning"><strong>Test mode.</strong> No real payment is taken. Set <code>PAYMENT_GATEWAY=stripe</code> to use Stripe Checkout.</div>
   <div class="card stack">
     <h1>Checkout</h1>
-    <p>{{ cohort.name }}</p>
+    <p>{{ item_name }}</p>
     <p class="price">{{ order.amount_pence|money }}</p>
     {% if order.status == 'pending' %}
       <form method="post" class="actions">{{ csrf() }}

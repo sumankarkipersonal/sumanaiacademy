@@ -18,7 +18,7 @@ import urllib.request
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 
 from .db import execute, is_enrolled, query
-from .enrollment import cohort_availability, fulfil_order
+from .enrollment import cohort_availability, find_enrollment, fulfil_order
 from .security import login_required
 from .timeutil import utcnow_iso
 
@@ -31,7 +31,7 @@ WEBHOOK_TOLERANCE_SECONDS = 300
 class TestGateway:
     name = "test"
 
-    def start_checkout(self, order, cohort, user) -> str:
+    def start_checkout(self, order, item_name, user) -> str:
         return url_for("payments.test_checkout", order_id=order["id"])
 
 
@@ -52,7 +52,7 @@ class StripeGateway:
             current_app.logger.error("Stripe error %s: %s", exc.code, exc.read()[:500])
             raise
 
-    def start_checkout(self, order, cohort, user) -> str:
+    def start_checkout(self, order, item_name, user) -> str:
         session = self._call("POST", "/checkout/sessions", {
             "mode": "payment",
             "customer_email": user["email"],
@@ -61,7 +61,7 @@ class StripeGateway:
             "line_items[0][quantity]": "1",
             "line_items[0][price_data][currency]": order["currency"].lower(),
             "line_items[0][price_data][unit_amount]": str(order["amount_pence"]),
-            "line_items[0][price_data][product_data][name]": cohort["name"],
+            "line_items[0][price_data][product_data][name]": item_name,
             "success_url": url_for("payments.checkout_success", order_id=order["id"], _external=True),
             "cancel_url": url_for("payments.checkout_cancelled", order_id=order["id"], _external=True),
         })
@@ -102,14 +102,48 @@ def _own_order(order_id: int):
 
 # --- Routes -------------------------------------------------------------------
 
+def _item_name(order) -> str:
+    if order["cohort_id"]:
+        return query("SELECT name FROM cohorts WHERE id = ?", (order["cohort_id"],), one=True)["name"]
+    return query("SELECT title FROM courses WHERE id = ?", (order["course_id"],), one=True)["title"]
+
+
+def order_destination(order) -> str:
+    """Where a student should go after a successful purchase."""
+    if order["cohort_id"]:
+        return url_for("student.course", cohort_id=order["cohort_id"])
+    slug = query("SELECT slug FROM courses WHERE id = ?", (order["course_id"],), one=True)["slug"]
+    return url_for("learn.overview", slug=slug)
+
+
+def _checkout(course, cohort, price_pence: int, back_url: str):
+    gateway = get_gateway()
+    order_id = execute(
+        "INSERT INTO orders (user_id, course_id, cohort_id, amount_pence, currency, gateway, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (g.user["id"], course["id"], cohort["id"] if cohort else None, price_pence,
+         current_app.config["CURRENCY"], gateway.name, utcnow_iso()),
+    )
+    order = query("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
+    if price_pence == 0:  # free: no gateway round-trip
+        fulfil_order(order_id)
+        flash("You're enrolled!", "success")
+        return redirect(order_destination(order))
+    try:
+        return redirect(gateway.start_checkout(order, _item_name(order), g.user), code=303)
+    except Exception:
+        current_app.logger.exception("Could not start checkout for order %s", order_id)
+        execute("UPDATE orders SET status = 'failed' WHERE id = ?", (order_id,))
+        flash("We couldn't reach the payment provider. Please try again in a moment.", "error")
+        return redirect(back_url)
+
+
 @bp.post("/cohorts/<int:cohort_id>/enroll")
 @login_required
 def enroll(cohort_id):
-    cohort = query(
-        "SELECT ch.*, c.slug, c.is_published FROM cohorts ch JOIN courses c ON c.id = ch.course_id WHERE ch.id = ?",
-        (cohort_id,), one=True,
-    )
-    if cohort is None or not cohort["is_published"]:
+    cohort = query("SELECT * FROM cohorts WHERE id = ?", (cohort_id,), one=True)
+    course = query("SELECT * FROM courses WHERE id = ?", (cohort["course_id"],), one=True) if cohort else None
+    if cohort is None or not course["is_published"] or cohort["status"] == "draft":
         abort(404)
     if is_enrolled(g.user["id"], cohort_id):
         flash("You're already enrolled in this cohort.", "info")
@@ -117,26 +151,21 @@ def enroll(cohort_id):
     availability = cohort_availability(cohort)
     if not availability.can_enroll:
         flash(f"Sorry, this cohort can't take new enrollments ({availability.cta_label}).", "warning")
-        return redirect(url_for("public.course_detail", slug=cohort["slug"]))
+        return redirect(url_for("public.course_detail", slug=course["slug"]))
+    return _checkout(course, cohort, cohort["price_pence"], url_for("public.course_detail", slug=course["slug"]))
 
-    gateway = get_gateway()
-    order_id = execute(
-        "INSERT INTO orders (user_id, cohort_id, amount_pence, currency, gateway, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-        (g.user["id"], cohort_id, cohort["price_pence"], current_app.config["CURRENCY"], gateway.name, utcnow_iso()),
-    )
-    order = query("SELECT * FROM orders WHERE id = ?", (order_id,), one=True)
 
-    if cohort["price_pence"] == 0:  # free cohort: no gateway round-trip
-        fulfil_order(order_id)
-        flash("You're enrolled!", "success")
-        return redirect(url_for("student.course", cohort_id=cohort_id))
-    try:
-        return redirect(gateway.start_checkout(order, cohort, g.user), code=303)
-    except Exception:
-        current_app.logger.exception("Could not start checkout for order %s", order_id)
-        execute("UPDATE orders SET status = 'failed' WHERE id = ?", (order_id,))
-        flash("We couldn't reach the payment provider. Please try again in a moment.", "error")
-        return redirect(url_for("public.course_detail", slug=cohort["slug"]))
+@bp.post("/courses/<int:course_id>/enroll")
+@login_required
+def enroll_self_paced(course_id):
+    course = query("SELECT * FROM courses WHERE id = ?", (course_id,), one=True)
+    if course is None or not course["is_published"] or course["course_type"] != "self_paced":
+        abort(404)
+    existing = find_enrollment(g.user["id"], course_id, None)
+    if existing and existing["status"] == "active":
+        flash("You're already enrolled in this course.", "info")
+        return redirect(url_for("learn.overview", slug=course["slug"]))
+    return _checkout(course, None, course["price_pence"], url_for("public.course_detail", slug=course["slug"]))
 
 
 @bp.route("/checkout/test/<int:order_id>", methods=["GET", "POST"])
@@ -145,7 +174,6 @@ def test_checkout(order_id):
     if current_app.config["PAYMENT_GATEWAY"] != "test":
         abort(404)
     order = _own_order(order_id)
-    cohort = query("SELECT * FROM cohorts WHERE id = ?", (order["cohort_id"],), one=True)
     if request.method == "POST":
         if request.form.get("action") == "pay" and order["status"] == "pending":
             fulfil_order(order_id, gateway_ref=f"test_{order_id}")
@@ -153,7 +181,7 @@ def test_checkout(order_id):
         if order["status"] == "pending":
             execute("UPDATE orders SET status = 'failed' WHERE id = ?", (order_id,))
         return redirect(url_for("payments.checkout_cancelled", order_id=order_id))
-    return render_template("payments/test_checkout.html", order=order, cohort=cohort)
+    return render_template("payments/test_checkout.html", order=order, item_name=_item_name(order))
 
 
 @bp.get("/checkout/success/<int:order_id>")
@@ -169,14 +197,14 @@ def checkout_success(order_id):
         except Exception:
             current_app.logger.exception("Stripe confirm failed for order %s", order_id)
         order = _own_order(order_id)
-    return render_template("payments/result.html", order=order)
+    return render_template("payments/result.html", order=order, destination=order_destination(order))
 
 
 @bp.get("/checkout/cancelled/<int:order_id>")
 @login_required
 def checkout_cancelled(order_id):
     order = _own_order(order_id)
-    return render_template("payments/result.html", order=order, cancelled=True)
+    return render_template("payments/result.html", order=order, cancelled=True, destination=None)
 
 
 @bp.post("/webhooks/stripe")

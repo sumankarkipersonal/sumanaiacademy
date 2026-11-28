@@ -1,0 +1,33 @@
+{% extends "admin/_layout.html" %}
+{% block admin %}
+<div class="stack">
+  <p class="small"><a href="{{ url_for('admin_lms.quiz_manage', quiz_id=quiz.id) }}">← {{ quiz.title }}</a></p>
+  <h1>Results: {{ quiz.title }}</h1>
+  <div class="stats">
+    <div class="card stat"><div class="small muted">Attempts</div><div class="n">{{ summary.n }}</div></div>
+    <div class="card stat"><div class="small muted">Students</div><div class="n">{{ summary.students }}</div></div>
+    <div class="card stat"><div class="small muted">Average score</div><div class="n">{{ summary.avg_pct|round|int if summary.avg_pct is not none else '—' }}{{ '%' if summary.avg_pct is not none }}</div></div>
+    <div class="card stat"><div class="small muted">Passing attempts</div><div class="n">{{ summary.passes or 0 }}</div></div>
+  </div>
+
+  <h2>By question</h2>
+  <p class="small muted">Low percentages point to concepts worth revisiting in a live session.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Question</th><th>Answered correctly</th></tr></thead>
+    <tbody>{% for q in questions %}{% set ok, n = stats[q.id] %}
+      <tr><td>{{ loop.index }}. {{ q.prompt|md_inline }}</td>
+        <td>{% if n %}{% set pct = (ok * 100 / n)|round|int %}<span class="pill {{ 'green' if pct >= 70 else ('amber' if pct >= 40 else 'red') }}">{{ pct }}%</span> <span class="small muted">({{ ok }}/{{ n }})</span>{% else %}—{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+
+  <h2>All attempts</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Student</th><th>When</th><th>Score</th><th>Result</th></tr></thead>
+    <tbody>{% for a in attempts %}
+      <tr><td>{{ a.first_name }} {{ a.last_name }} <span class="small muted">{{ a.email }}</span></td>
+        <td>{{ a.created_at|localtime('%d %b %Y %H:%M') }}</td><td>{{ a.score }}/{{ a.max_score }}</td>
+        <td><span class="pill {{ 'green' if a.passed else 'amber' }}">{{ 'Passed' if a.passed else 'Not passed' }}</span></td></tr>
+    {% else %}<tr><td colspan="4" class="muted">No attempts yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

@@ -6,17 +6,25 @@
   {% if courses %}
     <div class="grid">
       {% for item in courses %}
-        {% set c = item.cohort %}
+        {% set r = item.row %}
+        {% set done, total, pct = item.progress %}
         <article class="card stack">
-          <span class="pill">Scheduled Cohort Course</span>
-          <h3>{{ c.course_title }}</h3>
-          <p class="small muted">{{ c.name }}</p>
-          {% if item.next_session %}
-            <p><strong>Next live class</strong><br>{{ item.next_session.title }}<br>{{ item.next_session.starts_at|localtime }}</p>
-          {% else %}
-            <p class="muted">No upcoming live classes.</p>
+          <span class="pill">{{ 'Scheduled Cohort Course' if r.cohort_id else 'Self-Paced' }}</span>
+          <h3>{{ r.course_title }}</h3>
+          {% if r.cohort_id %}
+            <p class="small muted">{{ r.cohort_name }}</p>
+            {% if item.next_session %}
+              <p><strong>Next live class</strong><br>{{ item.next_session.title }}<br>{{ item.next_session.starts_at|localtime }}</p>
+            {% else %}<p class="muted small">No upcoming live classes.</p>{% endif %}
           {% endif %}
-          <a class="btn" href="{{ url_for('student.course', cohort_id=c.id) }}">Access course</a>
+          {% if total %}
+            <div><div class="progress" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100"><span style="width: {{ pct }}%"></span></div>
+              <p class="small muted">{{ pct }}% complete · {{ done }} of {{ total }} lessons</p></div>
+          {% endif %}
+          <div class="actions" style="margin:0">
+            <a class="btn" href="{{ url_for('learn.overview', slug=r.slug) }}">{{ 'Continue learning' if done else 'Start learning' }}</a>
+            {% if r.cohort_id %}<a class="btn btn-outline" href="{{ url_for('student.course', cohort_id=r.cohort_id) }}">Live sessions</a>{% endif %}
+          </div>
         </article>
       {% endfor %}
     </div>

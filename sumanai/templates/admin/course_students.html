@@ -1,0 +1,16 @@
+{% extends "admin/_layout.html" %}
+{% block admin %}
+<div class="stack">
+  <p class="small"><a href="{{ url_for('admin.course_manage', course_id=course.id) }}">← {{ course.title }}</a></p>
+  <h1>Students &amp; progress</h1>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Student</th><th>Enrollment</th><th>Lesson progress</th><th>Status</th></tr></thead>
+    <tbody>{% for item in students %}{% set e = item.e %}{% set done, total, pct = item.progress %}
+      <tr><td>{{ e.first_name }} {{ e.last_name }}<br><span class="small muted">{{ e.email }}</span></td>
+        <td>{{ e.cohort_name or 'Self-paced' }}<br><span class="small muted">{{ e.source }} · {{ e.created_at|localtime('%d %b %Y') }}</span></td>
+        <td style="min-width:160px">{% if total %}<div class="progress"><span style="width: {{ pct }}%"></span></div><span class="small muted">{{ pct }}% ({{ done }}/{{ total }})</span>{% else %}—{% endif %}</td>
+        <td><span class="pill {{ 'green' if e.status == 'active' else 'grey' }}">{{ e.status }}</span></td></tr>
+    {% else %}<tr><td colspan="4" class="muted">No students yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

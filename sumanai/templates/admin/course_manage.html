@@ -1,14 +1,21 @@
 {% extends "admin/_layout.html" %}
 {% from "_macros.html" import csrf %}
 {% block admin %}
+{% set self_paced = course.course_type == 'self_paced' %}
 <div class="stack">
+  <div><span class="pill">{{ 'Self-Paced' if self_paced else 'Scheduled Cohort Course' }}</span>
+    {% if not course.is_published %}<span class="pill amber">Draft — not visible to students</span>{% endif %}</div>
   <h1>{{ course.title }}</h1>
+  <p class="muted">{% if self_paced %}{{ course.price_pence|money }}{% if course.est_hours %} · ~{{ course.est_hours }} hours{% endif %}
+    {% else %}{{ template_text or 'No schedule template set' }}{% endif %} · {{ students }} active student{{ 's' if students != 1 }}</p>
   <div class="actions">
     <a class="btn btn-outline" href="{{ url_for('admin.course_form', course_id=course.id) }}">Edit details</a>
     <a class="btn btn-ghost" href="{{ url_for('public.course_detail', slug=course.slug) }}">View public page</a>
-    {% if not course.is_published %}<span class="pill amber">Draft — not visible to students</span>{% endif %}
+    <a class="btn btn-ghost" href="{{ url_for('learn.overview', slug=course.slug) }}">Preview as student</a>
+    <a class="btn btn-ghost" href="{{ url_for('admin_lms.course_students', course_id=course.id) }}">Students &amp; progress</a>
   </div>
 
+  {% if not self_paced %}
   <section id="cohorts">
     <h2>Cohorts</h2>
     <div class="table-wrap"><table>
@@ -23,27 +30,58 @@
     </table></div>
     <p><a class="btn" href="{{ url_for('admin.cohort_form', course_id=course.id) }}">+ New cohort</a></p>
   </section>
+  {% else %}
+  <section id="students">
+    <h2>Enrollments</h2>
+    <form class="form card" method="post" action="{{ url_for('admin_lms.course_enrollment_add', course_id=course.id) }}">{{ csrf() }}
+      <div class="row"><div><label>Enroll a student manually (complimentary)</label><input type="email" name="email" placeholder="student@example.com" required></div>
+        <div style="align-self:end"><button class="btn btn-sm">Enroll</button></div></div>
+    </form>
+  </section>
+  {% endif %}
 
   <section id="curriculum">
-    <h2>Curriculum &amp; materials</h2>
+    <h2>Curriculum: lessons &amp; materials</h2>
     {% for item in chapters %}
       {% set ch = item.chapter %}
       <div class="card stack">
         <div class="actions" style="margin:0; justify-content: space-between; align-items:center">
-          <h3 style="margin:0">{{ loop.index }}. {{ ch.title }} <span class="pill {{ 'green' if ch.delivery == 'live' else 'grey' }}">{{ ch.delivery }}</span></h3>
+          <h3 style="margin:0">{{ loop.index }}. {{ ch.title }} {% if not self_paced %}<span class="pill {{ 'green' if ch.delivery == 'live' else 'grey' }}">{{ ch.delivery }}</span>{% endif %}</h3>
           <div class="actions" style="margin:0">
-            <form class="inline" method="post" action="{{ url_for('admin.chapter_move', chapter_id=ch.id, direction='up') }}">{{ csrf() }}<button class="btn btn-ghost btn-sm" aria-label="Move up">↑</button></form>
-            <form class="inline" method="post" action="{{ url_for('admin.chapter_move', chapter_id=ch.id, direction='down') }}">{{ csrf() }}<button class="btn btn-ghost btn-sm" aria-label="Move down">↓</button></form>
-            <form class="inline" method="post" action="{{ url_for('admin.chapter_delete', chapter_id=ch.id) }}" data-confirm="Delete this chapter and its materials?">{{ csrf() }}<button class="btn btn-danger btn-sm">Delete</button></form>
+            <form class="inline" method="post" action="{{ url_for('admin.chapter_move', chapter_id=ch.id, direction='up') }}">{{ csrf() }}<button class="btn btn-ghost btn-sm" aria-label="Move chapter up">↑</button></form>
+            <form class="inline" method="post" action="{{ url_for('admin.chapter_move', chapter_id=ch.id, direction='down') }}">{{ csrf() }}<button class="btn btn-ghost btn-sm" aria-label="Move chapter down">↓</button></form>
+            <form class="inline" method="post" action="{{ url_for('admin.chapter_delete', chapter_id=ch.id) }}" data-confirm="Delete this chapter with its lessons and materials?">{{ csrf() }}<button class="btn btn-danger btn-sm">Delete</button></form>
           </div>
         </div>
+
+        {% if item.lessons %}
+          <div class="table-wrap"><table>
+            <tbody>
+            {% for l in item.lessons %}
+              <tr><td><a href="{{ url_for('admin_lms.lesson_edit', lesson_id=l.id) }}">{{ l.title }}</a>
+                  {% if l.video_url %}<span class="pill">video</span>{% endif %}{% if l.is_preview %}<span class="pill green">free preview</span>{% endif %}
+                  {% if not l.body and not l.video_url %}<span class="pill amber">empty</span>{% endif %}</td>
+                <td class="small muted">{{ l.duration_minutes ~ ' min' if l.duration_minutes }}</td>
+                <td style="white-space:nowrap">
+                  <form class="inline" method="post" action="{{ url_for('admin_lms.lesson_move', lesson_id=l.id, direction='up') }}">{{ csrf() }}<button class="link-btn" aria-label="Move lesson up">↑</button></form>
+                  <form class="inline" method="post" action="{{ url_for('admin_lms.lesson_move', lesson_id=l.id, direction='down') }}">{{ csrf() }}<button class="link-btn" aria-label="Move lesson down">↓</button></form>
+                  <form class="inline" method="post" action="{{ url_for('admin_lms.lesson_delete', lesson_id=l.id) }}" data-confirm="Delete this lesson?">{{ csrf() }}<button class="link-btn small">delete</button></form></td></tr>
+            {% endfor %}
+            </tbody>
+          </table></div>
+        {% endif %}
+        <form class="actions" style="margin:0" method="post" action="{{ url_for('admin_lms.lesson_create', chapter_id=ch.id) }}">{{ csrf() }}
+          <input name="title" placeholder="New lesson title" required style="max-width: 360px">
+          <button class="btn btn-sm">+ Add lesson</button></form>
+
         {% if item.materials %}
+          <p class="small" style="margin:0"><strong>Downloads</strong></p>
           <ul>{% for m in item.materials %}
             <li>{{ '📄' if m.kind == 'file' else '▶' }} {{ m.title }} <span class="small muted">{{ m.original_name or m.video_url }}</span>
               <form class="inline" method="post" action="{{ url_for('admin.material_delete', material_id=m.id) }}" data-confirm="Remove this material?">{{ csrf() }}<button class="link-btn small">remove</button></form></li>
           {% endfor %}</ul>
         {% endif %}
-        <details class="edit"><summary>+ Add material</summary>
+        <details class="edit"><summary>+ Add downloadable material</summary>
           <form class="form" method="post" enctype="multipart/form-data" action="{{ url_for('admin.material_create', chapter_id=ch.id) }}">{{ csrf() }}
             <div><label>Title</label><input name="title" required></div>
             <div class="row">
@@ -58,11 +96,41 @@
       <h3>Add chapter</h3>
       <div class="row">
         <div><label>Title</label><input name="title" required></div>
-        <div><label>Delivery</label><select name="delivery"><option value="live">Covered in live session</option><option value="supplementary">Supplementary material</option></select></div>
+        {% if self_paced %}<input type="hidden" name="delivery" value="supplementary">
+        {% else %}<div><label>Delivery</label><select name="delivery"><option value="live">Covered in live session</option><option value="supplementary">Supplementary material</option></select></div>{% endif %}
       </div>
       <div><label>Summary (optional)</label><input name="summary"></div>
       <div><button class="btn btn-sm">Add chapter</button></div>
     </form>
+  </section>
+
+  <section id="assessments">
+    <h2>Quizzes &amp; assignments</h2>
+    <div class="row">
+      <div class="card stack">
+        <h3 style="margin:0">Quizzes</h3>
+        {% for q in quizzes %}
+          <p style="margin:0"><a href="{{ url_for('admin_lms.quiz_manage', quiz_id=q.id) }}">{{ q.title }}</a>
+            <span class="small muted">{{ q.n_questions }} questions</span>
+            {% if not q.is_published %}<span class="pill grey">draft</span>{% endif %}
+            · <a class="small" href="{{ url_for('admin_lms.quiz_results', quiz_id=q.id) }}">results</a></p>
+        {% else %}<p class="small muted">No quizzes yet.</p>{% endfor %}
+        <div><a class="btn btn-sm" href="{{ url_for('admin_lms.quiz_manage', course_id=course.id) }}">+ New quiz</a></div>
+      </div>
+      <div class="card stack">
+        <h3 style="margin:0">Assignments</h3>
+        {% for a in assignments %}
+          <p style="margin:0"><a href="{{ url_for('admin_lms.assignment_form', assignment_id=a.id) }}">{{ a.title }}</a>
+            {% if not a.is_published %}<span class="pill grey">draft</span>{% endif %}
+            <span class="small muted">{{ a.n_subs }} submitted</span>
+            {% if a.n_pending %}<span class="pill amber">{{ a.n_pending }} to grade</span>{% endif %}</p>
+        {% else %}<p class="small muted">No assignments yet.</p>{% endfor %}
+        <div class="actions" style="margin:0">
+          <a class="btn btn-sm" href="{{ url_for('admin_lms.assignment_form', course_id=course.id) }}">+ New assignment</a>
+          <a class="btn btn-outline btn-sm" href="{{ url_for('admin_lms.submissions', course_id=course.id) }}">Grade submissions</a>
+        </div>
+      </div>
+    </div>
   </section>
 </div>
 {% endblock %}

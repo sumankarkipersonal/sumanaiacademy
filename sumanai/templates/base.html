@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ config.SITE_NAME }}{% endblock %}</title>
   <meta name="description" content="{% block meta_description %}Learn AI, Python and Web Development with Suman Karki through live online cohorts and practical resources.{% endblock %}">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
 </head>
 <body>
@@ -16,6 +17,7 @@
         <a href="{{ url_for('public.home') }}" class="{{ 'active' if ep == 'public.home' }}">Home</a>
         <a href="{{ url_for('public.courses') }}" class="{{ 'active' if ep.startswith('public.course') }}">Courses</a>
         <a href="{{ url_for('public.about') }}" class="{{ 'active' if ep == 'public.about' }}">About Me</a>
+        <a href="{{ url_for('blog.index') }}" class="{{ 'active' if ep.startswith('blog.') }}">Blog</a>
         <a href="{{ url_for('public.contact') }}" class="{{ 'active' if ep == 'public.contact' }}">Contact</a>
       </nav>
       <div class="nav-right">

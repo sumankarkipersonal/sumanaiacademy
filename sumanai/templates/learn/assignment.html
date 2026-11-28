@@ -1,0 +1,38 @@
+{% extends "learn/_player.html" %}
+{% from "_macros.html" import csrf %}
+{% block page_title %}{{ a.title }}{% endblock %}
+{% macro status_pill(status) %}
+  {% if status == 'graded' %}<span class="pill green">Graded</span>
+  {% elif status == 'submitted' %}<span class="pill">Submitted</span>
+  {% elif status == 'late' %}<span class="pill amber">Submitted late</span>
+  {% elif status == 'overdue' %}<span class="pill red">Overdue</span>
+  {% else %}<span class="pill grey">Not submitted</span>{% endif %}
+{% endmacro %}
+{% block player %}
+<h1>{{ a.title }}</h1>
+<p>{{ status_pill(status) }}
+  <span class="small muted"> · {{ a.max_points }} points{% if due %} · due {{ due|localtime }}{% else %} · no deadline{% endif %}</span></p>
+<article class="prose card">{{ instructions }}</article>
+
+{% if sub %}
+  <div class="card stack">
+    <h3 style="margin:0">Your submission</h3>
+    <p class="small"><a href="{{ url_for('learn.my_submission', slug=course.slug, assignment_id=a.id) }}">{{ sub.original_name }}</a>
+      · submitted {{ sub.submitted_at|localtime }}{% if sub.is_late %} (late){% endif %}</p>
+    {% if sub.grade is not none %}
+      <p class="price" style="margin:0">{{ sub.grade }} / {{ a.max_points }}</p>
+      {% if sub.feedback %}<div><strong>Feedback</strong><div class="prose">{{ sub.feedback|markdown }}</div></div>{% endif %}
+    {% endif %}
+  </div>
+{% endif %}
+
+{% if not sub or sub.grade is none %}
+  <form class="form card" method="post" enctype="multipart/form-data">{{ csrf() }}
+    <h3 style="margin:0">{{ 'Replace your submission' if sub else 'Submit your work' }}</h3>
+    <div><label for="file">File ({% for t in allowed %}.{{ t }}{{ ', ' if not loop.last }}{% endfor %})</label>
+      <input id="file" type="file" name="file" required accept="{% for t in allowed %}.{{ t }}{{ ',' if not loop.last }}{% endfor %}"></div>
+    {% if status == 'overdue' %}<p class="small muted" style="margin:0">The deadline has passed. You can still submit, and it will be marked late.</p>{% endif %}
+    <div><button class="btn" type="submit">Upload</button></div>
+  </form>
+{% endif %}
+{% endblock %}

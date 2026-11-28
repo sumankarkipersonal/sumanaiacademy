@@ -5,7 +5,9 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 
 from . import content
 from .db import execute, is_enrolled, query
+from .blog import latest_posts
 from .enrollment import cohort_availability
+from .lms import active_enrollments, course_outline, video_embed_url
 from .security import EMAIL_RE
 from .timeutil import utcnow, utcnow_iso
 
@@ -31,8 +33,11 @@ def social_links():
 
 @bp.get("/")
 def home():
-    cohorts = [(c, cohort_availability(c)) for c in _upcoming_cohorts()[:4]]
-    return render_template("public/home.html", cohorts=cohorts, content=content)
+    cohorts = [(c, cohort_availability(c)) for c in _upcoming_cohorts()[:3]]
+    self_paced = query("SELECT * FROM courses WHERE is_published = 1 AND course_type = 'self_paced' "
+                       "ORDER BY created_at DESC LIMIT ?", (max(4 - len(cohorts), 1),))
+    return render_template("public/home.html", cohorts=cohorts, self_paced=self_paced, content=content,
+                           posts=latest_posts(3))
 
 
 @bp.get("/about")
@@ -44,8 +49,16 @@ def about():
 def courses():
     q = request.args.get("q", "").strip()
     level = request.args.get("level", "")
+    ctype = request.args.get("type", "")
+    topic = request.args.get("topic", "")
     sql = "SELECT * FROM courses WHERE is_published = 1"
     params: list = []
+    if ctype in {"cohort", "self_paced"}:
+        sql += " AND course_type = ?"
+        params.append(ctype)
+    if topic:
+        sql += " AND topic = ?"
+        params.append(topic)
     if q:
         sql += " AND (title LIKE ? OR summary LIKE ? OR topic LIKE ?)"
         params += [f"%{q}%"] * 3
@@ -57,7 +70,8 @@ def courses():
     for course in rows:
         upcoming = _upcoming_cohorts(course["id"])
         listing.append((course, upcoming[0] if upcoming else None))
-    return render_template("public/courses.html", listing=listing, q=q, level=level)
+    topics = [r["topic"] for r in query("SELECT DISTINCT topic FROM courses WHERE is_published = 1 AND topic != '' ORDER BY topic")]
+    return render_template("public/courses.html", listing=listing, q=q, level=level, ctype=ctype, topic=topic, topics=topics)
 
 
 @bp.get("/courses/<slug>")
@@ -65,7 +79,10 @@ def course_detail(slug):
     course = query("SELECT * FROM courses WHERE slug = ?", (slug,), one=True)
     if course is None or (not course["is_published"] and not (g.user and g.user["role"] == "admin")):
         abort(404)
-    chapters = query("SELECT * FROM chapters WHERE course_id = ? ORDER BY position, id", (course["id"],))
+    outline = course_outline(course["id"])
+    enrolled_self_paced = bool(g.user) and course["course_type"] == "self_paced" and any(
+        e["cohort_id"] is None for e in active_enrollments(g.user["id"], course["id"]))
+    lesson_count = sum(len(ch["lessons"]) for ch in outline)
     cohorts = []
     for cohort in _upcoming_cohorts(course["id"]):
         sessions = query(
@@ -75,8 +92,9 @@ def course_detail(slug):
         enrolled = bool(g.user) and is_enrolled(g.user["id"], cohort["id"])
         cohorts.append({"cohort": cohort, "availability": cohort_availability(cohort),
                         "sessions": sessions, "enrolled": enrolled})
-    return render_template("public/course_detail.html", course=course, chapters=chapters,
-                           cohorts=cohorts, content=content)
+    return render_template("public/course_detail.html", course=course, outline=outline, cohorts=cohorts,
+                           content=content, enrolled_self_paced=enrolled_self_paced, lesson_count=lesson_count,
+                           preview_embed=video_embed_url(course["preview_video_url"]))
 
 
 @bp.route("/contact", methods=["GET", "POST"])

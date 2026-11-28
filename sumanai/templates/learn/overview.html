@@ -1,0 +1,28 @@
+{% extends "learn/_player.html" %}
+{% block player %}
+{% set done, total, pct = progress %}
+<p class="small"><a href="{{ url_for('student.dashboard') }}">← My Courses</a></p>
+<h1>{{ course.title }}</h1>
+<div class="stats">
+  {% if total %}
+    <div class="card stat"><div class="small muted">Progress</div><div class="n">{{ pct }}%</div>
+      <div class="small muted">{{ done }} of {{ total }} lessons</div></div>
+  {% endif %}
+  {% if next_session %}
+    <div class="card stat"><div class="small muted">Next live class</div><div><strong>{{ next_session.title }}</strong></div>
+      <div class="small">{{ next_session.starts_at|localtime }}</div>
+      <a class="small" href="{{ url_for('student.course', cohort_id=next_session.cohort_id) }}">Live sessions →</a></div>
+  {% endif %}
+</div>
+{% if next_lesson %}
+  <div class="card stack">
+    <p class="small muted" style="margin:0">{{ 'Pick up where you left off' if done else 'Ready to begin?' }}</p>
+    <h3 style="margin:0">{{ next_lesson.title }}</h3>
+    <div><a class="btn" href="{{ url_for('learn.lesson', slug=course.slug, lesson_id=next_lesson.id) }}">{{ 'Continue learning' if done else 'Start first lesson' }}</a></div>
+  </div>
+{% elif total %}
+  <div class="flash success">🎉 You've completed every lesson in this course. Check <a href="{{ url_for('learn.grades', slug=course.slug) }}">your grades</a> for any open quizzes or assignments.</div>
+{% else %}
+  <p class="muted">Lessons will appear here as they're published. Live class content is in the Live sessions tab.</p>
+{% endif %}
+{% endblock %}

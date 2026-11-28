@@ -8,18 +8,21 @@
     <div class="card stat"><div class="small muted">Revenue (paid)</div><div class="n">{{ stats.revenue_pence|money if stats.revenue_pence else '£0' }}</div></div>
     <div class="card stat"><div class="small muted">Unread messages</div><div class="n"><a href="{{ url_for('admin.messages') }}">{{ stats.unread }}</a></div></div>
   </div>
+  {% if stats.to_grade %}<div class="flash info">{{ stats.to_grade }} assignment submission(s) waiting to be graded. Open a course → Grade submissions.</div>{% endif %}
+  {% if stats.email_backlog and config.MAIL_SERVER %}<div class="flash warning">{{ stats.email_backlog }} email(s) waiting to send. Is the <code>run-jobs</code> schedule running? <a href="{{ url_for('admin.outbox') }}">Email log</a></div>{% endif %}
   {% if stats.refunds %}<div class="flash warning">{{ stats.refunds }} order(s) need a refund. <a href="{{ url_for('admin.orders') }}">Review orders</a>.</div>{% endif %}
 
   <h2>Courses</h2>
   <div class="table-wrap"><table>
-    <thead><tr><th>Course</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th>Course</th><th>Type</th><th>Status</th><th></th></tr></thead>
     <tbody>
       {% for c in courses %}
         <tr><td><a href="{{ url_for('admin.course_manage', course_id=c.id) }}">{{ c.title }}</a></td>
+          <td class="small">{{ 'Self-paced' if c.course_type == 'self_paced' else 'Cohort' }}</td>
           <td>{% if c.is_published %}<span class="pill green">Published</span>{% else %}<span class="pill grey">Draft</span>{% endif %}</td>
           <td><a href="{{ url_for('public.course_detail', slug=c.slug) }}">View page</a></td></tr>
       {% else %}
-        <tr><td colspan="3">No courses yet. <a href="{{ url_for('admin.course_form') }}">Create your first course</a>.</td></tr>
+        <tr><td colspan="4">No courses yet. <a href="{{ url_for('admin.course_form') }}">Create your first course</a>.</td></tr>
       {% endfor %}
     </tbody>
   </table></div>

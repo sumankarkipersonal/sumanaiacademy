@@ -4,8 +4,8 @@
 <div class="narrow card stack">
   {% if order.status == 'paid' %}
     <h1>You're in! 🎉</h1>
-    <p>Payment received and your seat is confirmed. A confirmation email is on its way.</p>
-    <a class="btn" href="{{ url_for('student.course', cohort_id=order.cohort_id) }}">Go to your course</a>
+    <p>Payment received and your enrollment is confirmed. A confirmation email is on its way.</p>
+    <a class="btn" href="{{ destination }}">Go to your course</a>
   {% elif order.status == 'refund_required' %}
     <h1>This cohort just filled up</h1>
     <p>Your payment went through, but the last seat was taken moments before. We'll refund you in full — no action needed — and get in touch about the next cohort.</p>

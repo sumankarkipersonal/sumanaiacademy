@@ -39,3 +39,40 @@
     });
   });
 })();
+
+// Show only the settings block that matches the selected course type.
+(function () {
+  var radios = document.querySelectorAll("input[name=course_type]");
+  if (!radios.length) return;
+  function sync() {
+    var chosen = document.querySelector("input[name=course_type]:checked");
+    document.querySelectorAll("[data-show-for]").forEach(function (el) {
+      el.hidden = !chosen || el.dataset.showFor !== chosen.value;
+    });
+  }
+  radios.forEach(function (r) { r.addEventListener("change", sync); });
+  sync();
+})();
+
+// Quiz builder: show only the answer fields for the chosen question type.
+(function () {
+  var select = document.querySelector("select[data-question-kind]");
+  if (!select) return;
+  function sync() {
+    document.querySelectorAll("[data-kind]").forEach(function (el) { el.hidden = el.dataset.kind !== select.value; });
+  }
+  select.addEventListener("change", sync);
+  sync();
+})();
+
+// Assignment form: show the deadline field matching the chosen mode.
+(function () {
+  var radios = document.querySelectorAll("input[name=due_mode]");
+  if (!radios.length) return;
+  function sync() {
+    var chosen = document.querySelector("input[name=due_mode]:checked");
+    document.querySelectorAll("[data-due]").forEach(function (el) { el.hidden = !chosen || el.dataset.due !== chosen.value; });
+  }
+  radios.forEach(function (r) { r.addEventListener("change", sync); });
+  sync();
+})();

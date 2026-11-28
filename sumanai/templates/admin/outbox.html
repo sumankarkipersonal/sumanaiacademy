@@ -1,10 +1,12 @@
 {% extends "admin/_layout.html" %}
 {% block admin %}
 <h1>Email log</h1>
-<p class="muted">Every email the platform sends is recorded here. Until an email provider is connected (Phase 2), this is the only place they appear.</p>
+<p class="muted">Every email the platform sends is queued here. {% if config.MAIL_SERVER %}Queued mail is delivered by <code>flask run-jobs</code>.{% else %}<strong>No mail server is configured</strong>, so emails are not delivered. Set MAIL_SERVER and run <code>flask run-jobs</code> on a schedule.{% endif %}</p>
 <div class="stack">
 {% for e in emails %}
-  <details class="card"><summary><strong>{{ e.subject }}</strong> → {{ e.to_email }} <span class="small muted">{{ e.created_at|localtime }}</span></summary>
+  <details class="card"><summary><strong>{{ e.subject }}</strong> → {{ e.to_email }} <span class="small muted">{{ e.created_at|localtime }}</span>
+    {% if e.sent_at %}<span class="pill green">sent</span>{% elif e.attempts >= 5 %}<span class="pill red">failed</span>{% elif e.last_error %}<span class="pill amber">retrying</span>{% else %}<span class="pill grey">queued</span>{% endif %}</summary>
+    {% if e.last_error %}<p class="small field-error">{{ e.last_error }}</p>{% endif %}
     <pre style="white-space: pre-wrap">{{ e.body }}</pre></details>
 {% else %}<p class="muted">No emails yet.</p>{% endfor %}
 </div>

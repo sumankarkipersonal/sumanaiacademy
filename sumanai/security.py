@@ -120,7 +120,7 @@ def set_security_headers(response):
     response.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; "
-        "script-src 'self'; frame-src https://www.youtube.com https://player.vimeo.com; "
+        "script-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; "
         "form-action 'self' https://checkout.stripe.com",
     )
     return response

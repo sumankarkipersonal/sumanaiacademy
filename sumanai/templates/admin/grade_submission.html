@@ -1,0 +1,21 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack narrow" style="width:min(760px,92vw)">
+  <p class="small"><a href="{{ url_for('admin_lms.submissions', course_id=sub.course_id) }}">← Submissions</a></p>
+  <h1>{{ sub.assignment_title }}</h1>
+  <div class="card">
+    <p style="margin-top:0"><strong>{{ sub.first_name }} {{ sub.last_name }}</strong> · {{ sub.email }}</p>
+    <p class="small">Submitted {{ sub.submitted_at|localtime }}{% if sub.is_late %} <span class="pill amber">late</span>{% endif %}</p>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('admin_lms.submission_download', submission_id=sub.id) }}">Download {{ sub.original_name }}</a>
+  </div>
+  <form class="form card" method="post">{{ csrf() }}
+    {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+    <div><label for="grade">Grade (out of {{ sub.max_points }})</label>
+      <input id="grade" type="number" name="grade" min="0" max="{{ sub.max_points }}" value="{{ sub.grade if sub.grade is not none else '' }}" required></div>
+    <div><label for="feedback">Feedback (Markdown)</label><textarea id="feedback" name="feedback" style="min-height:180px">{{ sub.feedback }}</textarea></div>
+    <label><input type="checkbox" name="notify" value="1" checked> Email the student that their grade is ready</label>
+    <div><button class="btn">Save grade</button></div>
+  </form>
+</div>
+{% endblock %}

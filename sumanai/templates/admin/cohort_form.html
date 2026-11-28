@@ -9,7 +9,7 @@
     {{ field("name", "Cohort name", form, errors, attrs='placeholder="AI Foundations – Jan 2027 Cohort"') }}
     <div class="row">
       {{ field("start_date", "Start date", form, errors, type="date") }}
-      {{ field("end_date", "End date", form, errors, type="date") }}
+      {{ field("end_date", "End date", form, errors, type="date", required=false) }}
     </div>
     {{ field("schedule_summary", "Schedule summary shown to students", form, errors, required=false,
              attrs='placeholder="Live online classes: Tuesdays & Thursdays, 7:00–9:00 PM UK time, for 6 weeks"') }}
@@ -25,6 +25,20 @@
             <option value="{{ v }}" {{ 'selected' if form.get('status', 'open') == v }}>{{ l }}</option>{% endfor %}
         </select></div>
     </div>
+    {% if not cohort %}
+      <div class="card soft stack">
+        {% if template_text %}
+          <label><input type="checkbox" name="generate" value="1" {{ 'checked' if form.get('generate') }}>
+            Generate the live class schedule from the course template</label>
+          <p class="small muted" style="margin:0">{{ template_text }}, starting on the start date. Leave End date blank to fill it in automatically.</p>
+          <label><input type="checkbox" name="create_zoom" value="1" {{ 'checked' if form.get('create_zoom') }} {{ 'disabled' if not zoom_ready }}>
+            Create Zoom meetings for every session</label>
+          {% if not zoom_ready %}<p class="small muted" style="margin:0">Zoom isn't connected. Set the ZOOM_* settings to enable this, or paste links per session.</p>{% endif %}
+        {% else %}
+          <p class="small muted" style="margin:0">Tip: set class days on the <a href="{{ url_for('admin.course_form', course_id=course.id) }}">course template</a> to generate schedules automatically.</p>
+        {% endif %}
+      </div>
+    {% endif %}
     <div><button class="btn" type="submit">Save cohort</button></div>
   </form>
 </div>

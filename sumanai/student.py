@@ -4,6 +4,7 @@ from datetime import timedelta
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_from_directory, url_for
 
 from .db import execute, is_enrolled, query
+from .lms import can_access_course, course_progress
 from .security import login_required
 from .timeutil import COMMON_TIMEZONES, is_valid_timezone, parse_utc, utcnow
 
@@ -35,19 +36,19 @@ def _require_access(cohort_id: int):
 @login_required
 def dashboard():
     rows = query(
-        "SELECT ch.*, c.title AS course_title, c.slug FROM enrollments e "
-        "JOIN cohorts ch ON ch.id = e.cohort_id JOIN courses c ON c.id = ch.course_id "
-        "WHERE e.user_id = ? AND e.status = 'active' ORDER BY ch.start_date",
+        "SELECT e.cohort_id, e.course_id, c.title AS course_title, c.slug, c.course_type, c.est_hours, ch.name AS cohort_name "
+        "FROM enrollments e JOIN courses c ON c.id = e.course_id LEFT JOIN cohorts ch ON ch.id = e.cohort_id "
+        "WHERE e.user_id = ? AND e.status = 'active' ORDER BY e.created_at DESC",
         (g.user["id"],),
     )
     now_iso = utcnow().isoformat(timespec="seconds")
     courses = []
-    for cohort in rows:
-        nxt = query(
-            "SELECT * FROM live_sessions WHERE cohort_id = ? AND status = 'scheduled' AND ends_at >= ? ORDER BY starts_at LIMIT 1",
-            (cohort["id"], now_iso), one=True,
-        )
-        courses.append({"cohort": cohort, "next_session": nxt})
+    for r in rows:
+        nxt = None
+        if r["cohort_id"]:
+            nxt = query("SELECT * FROM live_sessions WHERE cohort_id = ? AND status = 'scheduled' AND ends_at >= ? "
+                        "ORDER BY starts_at LIMIT 1", (r["cohort_id"], now_iso), one=True)
+        courses.append({"row": r, "next_session": nxt, "progress": course_progress(r["course_id"], g.user["id"])})
     return render_template("student/dashboard.html", courses=courses)
 
 
@@ -56,7 +57,7 @@ def dashboard():
 def course(cohort_id):
     _require_access(cohort_id)
     cohort = query(
-        "SELECT ch.*, c.title AS course_title, c.id AS course_id, c.live_platform FROM cohorts ch "
+        "SELECT ch.*, c.title AS course_title, c.id AS course_id, c.slug, c.live_platform FROM cohorts ch "
         "JOIN courses c ON c.id = ch.course_id WHERE ch.id = ?", (cohort_id,), one=True,
     )
     if cohort is None:
@@ -81,14 +82,8 @@ def download_material(material_id):
     )
     if mat is None or mat["kind"] != "file":
         abort(404)
-    if g.user["role"] != "admin":
-        allowed = query(
-            "SELECT 1 FROM enrollments e JOIN cohorts c ON c.id = e.cohort_id "
-            "WHERE e.user_id = ? AND e.status = 'active' AND c.course_id = ?",
-            (g.user["id"], mat["course_id"]), one=True,
-        )
-        if not allowed:
-            abort(403)
+    if not can_access_course(g.user, mat["course_id"]):
+        abort(403)
     return send_from_directory(current_app.config["UPLOAD_FOLDER"], mat["stored_name"],
                                as_attachment=True, download_name=mat["original_name"])
 

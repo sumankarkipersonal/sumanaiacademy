@@ -35,6 +35,8 @@ def test_course_search_and_filter(client):
     assert "AI Foundations" in client.get("/courses?q=machine").get_data(as_text=True)
     assert "No courses match" in client.get("/courses?q=zzzz").get_data(as_text=True)
     assert "No courses match" in client.get("/courses?level=Advanced").get_data(as_text=True)
+    page = client.get("/courses?type=self_paced").get_data(as_text=True)
+    assert "Python Essentials" in page and "AI Foundations" not in page
 
 
 def test_contact_form_saves_message_and_validates(client, app):
@@ -157,8 +159,8 @@ def test_capacity_sold_out_and_refund_required(app, cohort_id):
     with app.app_context():
         db.execute("UPDATE cohorts SET capacity = 1 WHERE id = ?", (cohort_id,))
         u1, u2 = make_user(app, "one@example.com"), make_user(app, "two@example.com")
-        o1 = db.execute("INSERT INTO orders (user_id, cohort_id, amount_pence, currency, gateway, created_at) VALUES (?, ?, 100, 'GBP', 'test', 'x')", (u1, cohort_id))
-        o2 = db.execute("INSERT INTO orders (user_id, cohort_id, amount_pence, currency, gateway, created_at) VALUES (?, ?, 100, 'GBP', 'test', 'x')", (u2, cohort_id))
+        o1 = db.execute("INSERT INTO orders (user_id, course_id, cohort_id, amount_pence, currency, gateway, created_at) VALUES (?, 1, ?, 100, 'GBP', 'test', 'x')", (u1, cohort_id))
+        o2 = db.execute("INSERT INTO orders (user_id, course_id, cohort_id, amount_pence, currency, gateway, created_at) VALUES (?, 1, ?, 100, 'GBP', 'test', 'x')", (u2, cohort_id))
         assert fulfil_order(o1) == "paid"
         assert fulfil_order(o1) == "paid"  # idempotent
         assert fulfil_order(o2) == "refund_required"  # paid after last seat went
@@ -189,7 +191,7 @@ def test_stripe_webhook_fulfils_order(client, app, cohort_id):
     app.config["STRIPE_WEBHOOK_SECRET"] = "whsec_test"
     with app.app_context():
         uid = make_user(app, "w@example.com")
-        oid = db.execute("INSERT INTO orders (user_id, cohort_id, amount_pence, currency, gateway, created_at) VALUES (?, ?, 24900, 'GBP', 'stripe', 'x')", (uid, cohort_id))
+        oid = db.execute("INSERT INTO orders (user_id, course_id, cohort_id, amount_pence, currency, gateway, created_at) VALUES (?, 1, ?, 24900, 'GBP', 'stripe', 'x')", (uid, cohort_id))
     payload = json.dumps({"type": "checkout.session.completed", "data": {"object": {
         "id": "cs_test_1", "payment_status": "paid", "metadata": {"order_id": str(oid)}}}}).encode()
     t = int(time.time())
@@ -226,7 +228,7 @@ def test_join_button_window(app):
 def test_schedule_shown_in_student_timezone(client, app, cohort_id):
     uid = make_user(app, "np@example.com", tz="Asia/Kathmandu")
     with app.app_context():
-        db.execute("INSERT INTO enrollments (user_id, cohort_id, source, created_at) VALUES (?, ?, 'manual', 'x')", (uid, cohort_id))
+        db.execute("INSERT INTO enrollments (user_id, course_id, cohort_id, source, created_at) VALUES (?, 1, ?, 'manual', 'x')", (uid, cohort_id))
     client.login("np@example.com")
     page = client.get(f"/dashboard/cohorts/{cohort_id}").get_data(as_text=True)
     assert "+0545" in page  # Nepal time abbreviation; 7pm UK class shows as 00:45 / 01:45 next day
@@ -245,7 +247,9 @@ def test_admin_end_to_end(client, app):
     client.login("suman@example.com")
     assert client.get("/admin/").status_code == 200
 
-    r = client.post("/admin/courses/new", {"title": "Python for Data Science", "skill_level": "Intermediate", "is_published": "1"})
+    r = client.post("/admin/courses/new", {"title": "Python for Data Science", "skill_level": "Intermediate", "is_published": "1",
+                                           "course_type": "cohort", "tpl_weekdays": ["0"], "tpl_start_time": "19:00",
+                                           "tpl_duration_minutes": "90", "tpl_weeks": "4", "default_capacity": "20"})
     assert r.status_code == 302
     with app.app_context():
         course = db.query("SELECT * FROM courses WHERE slug = 'python-for-data-science'", one=True)
@@ -266,7 +270,7 @@ def test_admin_end_to_end(client, app):
 
     r = client.post(f"/admin/courses/{course['id']}/cohorts/new", {
         "name": "PDS Feb Cohort", "start_date": "2099-02-02", "end_date": "2099-03-15",
-        "capacity": "20", "price": "199.50", "status": "open"})
+        "capacity": "20", "price": "199.50", "status": "open"})  # no "generate" → manual schedule
     assert r.status_code == 302
     with app.app_context():
         cohort = db.query("SELECT * FROM cohorts WHERE name = 'PDS Feb Cohort'", one=True)

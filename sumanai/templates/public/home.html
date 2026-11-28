@@ -15,8 +15,8 @@
 
 <section class="section">
   <div class="container">
-    <h2>Upcoming live cohorts</h2>
-    {% if cohorts %}
+    <h2>Featured courses</h2>
+    {% if cohorts or self_paced %}
       <div class="grid">
         {% for cohort, av in cohorts %}
           <article class="card stack">
@@ -27,6 +27,16 @@
             <p><span class="price">{{ cohort.price_pence|money }}</span>
               {% if av.state == 'open' %}<span class="seats"> · {{ av.seats_left }} of {{ av.capacity }} seats left</span>{% endif %}</p>
             <a class="btn" href="{{ url_for('public.course_detail', slug=cohort.slug) }}">{{ 'Enroll Now' if av.can_enroll else 'Learn More' }}</a>
+          </article>
+        {% endfor %}
+        {% for course in self_paced %}
+          <article class="card stack">
+            <div><span class="pill">Self-Paced</span> <span class="pill grey">{{ course.skill_level }}</span></div>
+            <h3>{{ course.title }}</h3>
+            <p class="muted">{{ course.summary }}</p>
+            <p><strong>Start any time</strong>{% if course.est_hours %}<br><span class="small muted">About {{ course.est_hours }} hours of learning</span>{% endif %}</p>
+            <p><span class="price">{{ course.price_pence|money }}</span></p>
+            <a class="btn" href="{{ url_for('public.course_detail', slug=course.slug) }}">Learn More</a>
           </article>
         {% endfor %}
       </div>
@@ -43,6 +53,24 @@
     <div class="grid">
       {% for t in content.TESTIMONIALS %}
         <blockquote class="card"><p>“{{ t.quote }}”</p><footer class="muted small">— {{ t.name }}{% if t.course %}, {{ t.course }}{% endif %}</footer></blockquote>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if posts %}
+<section class="section">
+  <div class="container">
+    <h2>From the blog</h2>
+    <div class="grid">
+      {% for p in posts %}
+        <article class="card stack">
+          {% if p.category %}<span class="pill grey">{{ p.category }}</span>{% endif %}
+          <h3><a href="{{ url_for('blog.post', slug=p.slug) }}">{{ p.title }}</a></h3>
+          <p class="muted">{{ p.excerpt }}</p>
+          <a href="{{ url_for('blog.post', slug=p.slug) }}">Read more →</a>
+        </article>
       {% endfor %}
     </div>
   </div>

@@ -12,6 +12,16 @@
   <section id="sessions">
     <h2>Live sessions &amp; Zoom links</h2>
     <p class="small muted">Enter times in {{ config.DEFAULT_TIMEZONE }}. Students see them converted to their own time zone.</p>
+    <div class="actions" style="margin:0">
+      {% if not sessions %}
+        <form class="inline" method="post" action="{{ url_for('admin.cohort_generate_sessions', cohort_id=cohort.id) }}">{{ csrf() }}
+          <button class="btn btn-sm">Generate schedule from course template</button></form>
+      {% endif %}
+      {% if sessions|selectattr('zoom_url', 'equalto', '')|list %}
+        <form class="inline" method="post" action="{{ url_for('admin.cohort_create_zoom', cohort_id=cohort.id) }}">{{ csrf() }}
+          <button class="btn btn-outline btn-sm" {{ 'disabled title="Zoom is not configured"' if not zoom_ready }}>Create Zoom meetings for sessions without links</button></form>
+      {% endif %}
+    </div>
     <div class="table-wrap"><table>
       <thead><tr><th>When</th><th>Session</th><th>Zoom</th><th>Actions</th></tr></thead>
       <tbody>

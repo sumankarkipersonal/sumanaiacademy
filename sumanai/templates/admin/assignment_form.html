@@ -1,0 +1,28 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block admin %}
+<div class="stack">
+  <p class="small"><a href="{{ url_for('admin.course_manage', course_id=course.id) }}#assessments">← {{ course.title }}</a></p>
+  <h1>{{ 'Edit assignment' if a else 'New assignment' }}</h1>
+  <form class="form card" method="post" novalidate>{{ csrf() }}
+    {{ field("title", "Title", form, errors) }}
+    {{ field("instructions", "Instructions (Markdown)", form, errors, type="textarea", required=false, attrs='style="min-height:200px"') }}
+    <div class="row">
+      <div><label for="chapter_id">Chapter</label>
+        <select id="chapter_id" name="chapter_id"><option value="">— Not linked to a chapter —</option>
+          {% for ch in chapters %}<option value="{{ ch.id }}" {{ 'selected' if form.get('chapter_id')|string == ch.id|string }}>{{ ch.title }}</option>{% endfor %}</select></div>
+      {{ field("max_points", "Maximum points", form, errors, type="number", attrs='min="1"') }}
+    </div>
+    <fieldset style="border:0;padding:0;margin:0"><legend><strong>Deadline</strong></legend>
+      <label class="option"><input type="radio" name="due_mode" value="fixed" {{ 'checked' if form.get('due_mode') == 'fixed' }}> Fixed date (best for cohorts)</label>
+      <label class="option"><input type="radio" name="due_mode" value="relative" {{ 'checked' if form.get('due_mode') == 'relative' }}> Days after each student enrolls (best for self-paced)</label>
+      <label class="option"><input type="radio" name="due_mode" value="none" {{ 'checked' if form.get('due_mode') == 'none' }}> No deadline</label>
+    </fieldset>
+    <div data-due="fixed">{{ field("due_at", "Due (" ~ config.DEFAULT_TIMEZONE ~ ")", form, errors, type="datetime-local", required=false) }}</div>
+    <div data-due="relative">{{ field("due_days", "Due this many days after enrollment", form, errors, type="number", required=false, attrs='min="0"') }}</div>
+    {{ field("allowed_types", "Allowed file types (comma separated)", form, errors, attrs='placeholder="py,ipynb,zip,pdf"') }}
+    <label><input type="checkbox" name="is_published" value="1" {{ 'checked' if form.get('is_published') }}> Published (visible to students)</label>
+    <div><button class="btn">Save assignment</button></div>
+  </form>
+</div>
+{% endblock %}
