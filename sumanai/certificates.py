@@ -10,12 +10,12 @@ import secrets
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
-from .db import execute, query
+from .db import execute, query, sql_int
 from .gamification import award_badges
-from .marketing import emit_event
 from .lms import can_access_course, course_progress, progress_map
+from .marketing import emit_event
 from .notifications import notify
-from .security import admin_required, login_required
+from .security import admin_required, learner_required, require_course_scope
 from .timeutil import utcnow_iso
 
 bp = Blueprint("certificates", __name__)
@@ -54,7 +54,8 @@ def eligible_users(course_id: int, pmap=None) -> set[int]:
     graded = {r["user_id"]: r["n"] for r in query(
         "SELECT s.user_id, COUNT(*) n FROM submissions s JOIN assignments a ON a.id = s.assignment_id "
         "WHERE a.course_id = ? AND a.is_published = 1 AND s.grade IS NOT NULL GROUP BY s.user_id", (course_id,))}
-    users = {r["user_id"] for r in query("SELECT DISTINCT user_id FROM enrollments WHERE course_id = ?", (course_id,))}
+    users = {r["user_id"] for r in query("SELECT DISTINCT user_id FROM enrollments WHERE course_id = ? AND status = 'active'",
+                                         (course_id,))}
     return {u for u in users
             if progress.get(u, (0,))[0] == total and passed.get(u, 0) == n_quizzes and graded.get(u, 0) == n_assign}
 
@@ -68,7 +69,7 @@ def _new_code() -> str:
     return f"SA-{raw[:4]}-{raw[4:]}"
 
 
-def issue_certificate(user_id: int, course_id: int, issued_by: str = "auto"):
+def issue_certificate(user_id: int, course_id: int, issued_by: str = "auto", order_id: int | None = None):
     """Idempotent: returns the existing certificate if there is one."""
     existing = certificate_for(user_id, course_id)
     if existing:
@@ -76,8 +77,8 @@ def issue_certificate(user_id: int, course_id: int, issued_by: str = "auto"):
     code = _new_code()
     while query("SELECT 1 FROM certificates WHERE code = ?", (code,), one=True):
         code = _new_code()
-    execute("INSERT INTO certificates (user_id, course_id, code, issued_by, issued_at) VALUES (?, ?, ?, ?, ?)",
-            (user_id, course_id, code, issued_by, utcnow_iso()))
+    execute("INSERT INTO certificates (user_id, course_id, code, issued_by, order_id, issued_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (user_id, course_id, code, issued_by, order_id, utcnow_iso()))
     course = query("SELECT title FROM courses WHERE id = ?", (course_id,), one=True)
     link = url_for("certificates.view", code=code)
     notify(user_id, "certificate", f"Certificate earned: {course['title']}",
@@ -92,7 +93,7 @@ def issue_certificate(user_id: int, course_id: int, issued_by: str = "auto"):
 # --- Student -------------------------------------------------------------------------
 
 @bp.post("/learn/<slug>/certificate")
-@login_required
+@learner_required
 def claim(slug):
     course = query("SELECT * FROM courses WHERE slug = ?", (slug,), one=True)
     if course is None:
@@ -103,7 +104,11 @@ def claim(slug):
     if not status["eligible"]:
         flash("Finish every lesson, pass every quiz and have your assignments graded to earn the certificate.", "info")
         return redirect(url_for("learn.overview", slug=slug))
-    cert = issue_certificate(g.user["id"], course["id"])
+    existing = certificate_for(g.user["id"], course["id"])
+    if existing is None and course["certificate_price_pence"] > 0:
+        from .shop import buy_certificate
+        return buy_certificate(course)
+    cert = existing or issue_certificate(g.user["id"], course["id"])
     return redirect(url_for("certificates.view", code=cert["code"]))
 
 
@@ -123,7 +128,8 @@ def view(code):
 @bp.post("/admin/courses/<int:course_id>/certificates")
 @admin_required
 def admin_issue(course_id):
-    user_id = request.form.get("user_id", type=int)
+    require_course_scope(course_id)
+    user_id = request.form.get("user_id", type=sql_int)
     if not query("SELECT 1 FROM enrollments WHERE user_id = ? AND course_id = ?", (user_id, course_id), one=True):
         abort(404)
     issue_certificate(user_id, course_id, issued_by="admin")
@@ -137,6 +143,7 @@ def admin_revoke(cert_id):
     cert = query("SELECT * FROM certificates WHERE id = ?", (cert_id,), one=True)
     if cert is None:
         abort(404)
+    require_course_scope(cert["course_id"])
     execute("DELETE FROM certificates WHERE id = ?", (cert_id,))
     flash("Certificate revoked. Its verification link no longer works.", "info")
     return redirect(url_for("admin_lms.course_students", course_id=cert["course_id"]))

@@ -29,8 +29,9 @@ def uses(coupon_id: int, user_id: int | None = None) -> int:
     return query(sql, params, one=True)["n"]
 
 
-def check_coupon(code: str, user_id: int, course_id: int, price_pence: int):
-    """Return (coupon, discount_pence, error). Call inside the checkout transaction."""
+def check_coupon(code: str, user_id: int, course_id: int | None, price_pence: int, cohort_id: int | None = None):
+    """Return (coupon, discount_pence, error). Call inside the checkout transaction.
+    course_id is None for bundles and events: only site-wide codes apply to those."""
     code = (code or "").strip()
     coupon = query("SELECT * FROM coupons WHERE code = ?", (code,), one=True)
     now = utcnow().isoformat(timespec="seconds")
@@ -42,6 +43,8 @@ def check_coupon(code: str, user_id: int, course_id: int, price_pence: int):
         return None, 0, "That coupon has expired."
     if coupon["course_id"] and coupon["course_id"] != course_id:
         return None, 0, "That coupon doesn't apply to this course."
+    if coupon["cohort_id"] and coupon["cohort_id"] != cohort_id:
+        return None, 0, "That coupon is for a different cohort."
     if price_pence <= 0:
         return None, 0, "This course is already free."
     if price_pence < coupon["min_amount_pence"]:

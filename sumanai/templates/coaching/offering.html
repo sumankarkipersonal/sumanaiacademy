@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}{{ o.title }} · {{ config.SITE_NAME }}{% endblock %}
+{% block meta_description %}{{ o.description|truncate(160) }}{% endblock %}
+{% block content %}
+<div class="container grid-2">
+  <div class="stack">
+    <p class="small"><a href="{{ url_for('coaching.index') }}">← All coaching</a></p>
+    <div><span class="pill">{{ o.duration_minutes }} min</span> <span class="pill grey">{{ '1-on-1' if o.capacity == 1 else 'Small group, up to ' ~ o.capacity }}</span>
+      {% if not o.is_active %}<span class="pill amber">Hidden</span>{% endif %}</div>
+    <h1>{{ o.title }}</h1>
+    {% if o.description %}<div class="prose">{{ o.description|markdown }}</div>{% endif %}
+    <section class="card"><h3>With {{ config.INSTRUCTOR_NAME }}</h3><p class="muted m-0">Sessions run online over Zoom. You'll get the link by email and in My Bookings.</p></section>
+  </div>
+  <aside>
+    <form class="sticky card stack" method="post" action="{{ url_for('coaching.book', slug=o.slug) }}">{{ csrf() }}
+      <p class="price m-0">{{ o.price_pence|money }}</p>
+      <fieldset class="slot-picker"><legend><strong>Choose a time</strong> <span class="small muted">({{ g.user.timezone if g.user else config.DEFAULT_TIMEZONE }})</span></legend>
+        {% for day, items in days.items() %}
+          <div class="slot-day"><p class="small" style="margin:.4rem 0 .2rem"><strong>{{ day.strftime('%a %d %b') }}</strong></p>
+            <div class="chips">{% for it in items %}
+              <label class="chip"><input type="radio" name="slot_id" value="{{ it.slot.id }}" required> {{ it.time }}</label>
+            {% endfor %}</div></div>
+        {% else %}<p class="muted small m-0">No times are open right now. Please check back soon.</p>{% endfor %}
+      </fieldset>
+      {% if days %}
+        <div><label for="notes">What would you like to cover? (optional)</label>
+          <textarea id="notes" name="notes" maxlength="1000" style="min-height:80px" placeholder="e.g. Review my pandas project, or help choosing a first ML model"></textarea></div>
+        {% if o.price_pence and payment_gateways|length > 1 %}<fieldset class="small"><legend>Pay with</legend>
+          {% for key, label in payment_gateways %}<label class="option"><input type="radio" name="gateway" value="{{ key }}" {{ 'checked' if loop.first }}> {{ label }}</label>{% endfor %}</fieldset>{% endif %}
+        {% if o.price_pence %}<details class="small"><summary>Have a coupon code?</summary>
+          <input name="coupon" autocomplete="off" maxlength="32" style="text-transform: uppercase" aria-label="Coupon code"></details>{% endif %}
+        <div>{% if is_staff(g.user) %}<p class="small muted m-0">Staff accounts can't book sessions. Use a student account to take part.</p>{% else %}<button class="btn">{{ 'Book this time' if not o.price_pence else 'Book & pay' }}</button>{% endif %}</div>
+        <p class="small muted m-0">Times open up to {{ min_notice_hours }} hours ahead. Free to cancel up to 24 hours before.</p>
+        {% if not g.user %}<p class="small muted m-0">You'll be asked to log in or register first.</p>{% endif %}
+      {% endif %}
+    </form>
+  </aside>
+</div>
+{% endblock %}

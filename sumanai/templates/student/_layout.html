@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{#- "My learning": the signed-in student's own area. One sub-navigation for all of its pages
+    (a sidebar on wide screens, a scrollable tab row on phones). -#}
+{% block body_class %}area-student{% endblock %}
+{% block content %}
+<div class="container account-shell">
+  <nav class="account-nav" aria-label="My learning">
+    <ul>{% for item in student_nav() %}
+      <li><a href="{{ item.url }}"{% if item.active %} class="active" aria-current="page"{% endif %}>{{ item.label }}</a></li>
+    {% endfor %}</ul>
+  </nav>
+  <div class="account-main stack">
+    {% block account %}{% endblock %}
+  </div>
+</div>
+{% endblock %}

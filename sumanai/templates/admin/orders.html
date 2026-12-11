@@ -2,9 +2,9 @@
 {% from "_macros.html" import csrf %}
 {% block admin %}
 <div class="stack">
-  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
-    <h1 style="margin:0">Orders</h1>
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('analytics.transactions_csv', range='all', status=status) }}">⬇ Export CSV</a>
+  <div class="actions m-0 between">
+    <h1 class="m-0">Orders</h1>
+    {% if can('finance') %}<a class="btn btn-ghost btn-sm" href="{{ url_for('analytics.transactions_csv', range='all', status=status) }}">⬇ Export CSV</a>{% endif %}
   </div>
   <nav class="tabs" aria-label="Filter orders">
     {% for s, label in [('', 'All'), ('paid', 'Paid'), ('pending', 'Pending'), ('failed', 'Failed'), ('refund_required', 'Refund required'), ('refunded', 'Refunded')] %}
@@ -12,17 +12,22 @@
     {% endfor %}
   </nav>
   <div class="table-wrap"><table>
-    <thead><tr><th>#</th><th>Date</th><th>Student</th><th>Course / cohort</th><th>Amount</th><th>Gateway</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th>#</th><th>Date</th><th>Student</th><th>Item</th><th>Amount</th><th>Gateway</th><th>Status</th><th></th></tr></thead>
     <tbody>
     {% for o in orders %}
-      <tr><td>{{ o.id }}</td><td>{{ o.created_at|localtime('%d %b %Y %H:%M') }}</td><td>{{ o.email }}</td><td>{{ o.cohort_name }}</td>
+      <tr><td>{{ o.id }}</td><td>{{ o.created_at|localtime('%d %b %Y %H:%M') }}</td><td>{{ o.email }}</td><td>{{ o.item_name }}</td>
         <td>{{ o.amount_pence|money }}{% if o.discount_pence %}<br><span class="small muted">−{{ o.discount_pence|money }} ({{ o.coupon_code or 'coupon' }})</span>{% endif %}</td>
         <td>{{ o.gateway }}<br><span class="small muted">{{ o.gateway_ref or '' }}</span></td>
         <td><span class="pill {{ {'paid': 'green', 'refund_required': 'red', 'pending': 'amber'}.get(o.status, 'grey') }}">{{ o.status }}</span></td>
-        <td>{% if o.status in ('paid', 'refund_required') %}
+        <td>{% if o.status in ('paid', 'refund_required') and can('finance') %}
+          <div class="stack" style="gap:var(--space-1)">
+          <form class="inline" method="post" action="{{ url_for('payments.admin_refund', order_id=o.id) }}"
+                data-confirm="Refund {{ o.amount_pence|money }} to {{ o.email }} through {{ o.gateway }} and remove their access?">{{ csrf() }}
+            <button class="btn btn-outline btn-sm">Refund</button></form>
           <form class="inline" method="post" action="{{ url_for('admin.order_mark_refunded', order_id=o.id) }}"
                 data-confirm="Only mark refunded after issuing the refund in your payment dashboard. Continue?">{{ csrf() }}
-            <button class="link-btn small">Mark refunded</button></form>{% endif %}</td></tr>
+            <button class="link-btn small" title="Use when the money was already returned outside this site">Mark refunded (manual)</button></form>
+          </div>{% endif %}</td></tr>
     {% else %}<tr><td colspan="8" class="muted">No orders yet.</td></tr>{% endfor %}
     </tbody>
   </table></div>

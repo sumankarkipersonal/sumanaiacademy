@@ -8,7 +8,7 @@
     <h1>Checkout</h1>
     <p>{{ item_name }}</p>
     {% if order.discount_pence %}
-      <p class="small" style="margin:0">Price <s>{{ (order.amount_pence + order.discount_pence)|money }}</s> · coupon −{{ order.discount_pence|money }}</p>
+      <p class="small m-0">Price <s>{{ (order.amount_pence + order.discount_pence)|money }}</s> · coupon −{{ order.discount_pence|money }}</p>
     {% endif %}
     <p class="price">{{ order.amount_pence|money }}</p>
     {% if order.status == 'pending' %}

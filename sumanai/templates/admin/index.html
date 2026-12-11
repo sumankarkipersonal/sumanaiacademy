@@ -1,47 +1,66 @@
 {% extends "admin/_layout.html" %}
+{% block title %}Dashboard · Admin{% endblock %}
 {% block admin %}
-<div class="stack">
-  <h1>Dashboard</h1>
-  <div class="stats">
-    <div class="card stat"><div class="small muted">Students</div><div class="n">{{ stats.students }}</div></div>
-    <div class="card stat"><div class="small muted">Active enrollments</div><div class="n">{{ stats.enrollments }}</div></div>
-    <div class="card stat"><div class="small muted">Revenue (paid)</div><div class="n">{{ stats.revenue_pence|money if stats.revenue_pence else '£0' }}</div></div>
-    <div class="card stat"><div class="small muted">Unread messages</div><div class="n"><a href="{{ url_for('admin.messages') }}">{{ stats.unread }}</a></div></div>
+<div class="page-head">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="muted">Good to see you, {{ g.user.first_name }}. Here's what needs your attention.</p>
   </div>
-  <p class="small"><a href="{{ url_for('analytics.admin_analytics') }}">Open full analytics: sales, engagement and cohort performance →</a></p>
-  {% if stats.posts_to_review %}<div class="flash info">{{ stats.posts_to_review }} student blog post(s) waiting for review. <a href="{{ url_for('admin_lms.blog_list', status='pending') }}">Review posts</a>.</div>{% endif %}
-  {% if stats.comments_to_review %}<div class="flash info">{{ stats.comments_to_review }} comment(s) waiting for approval. <a href="{{ url_for('admin_community.comments') }}">Moderate comments</a>.</div>{% endif %}
-  {% if stats.to_grade %}<div class="flash info">{{ stats.to_grade }} assignment submission(s) waiting to be graded. Open a course → Grade submissions.</div>{% endif %}
-  {% if stats.email_backlog and config.MAIL_SERVER %}<div class="flash warning">{{ stats.email_backlog }} email(s) waiting to send. Is the <code>run-jobs</code> schedule running? <a href="{{ url_for('admin.outbox') }}">Email log</a></div>{% endif %}
-  {% if stats.refunds %}<div class="flash warning">{{ stats.refunds }} order(s) need a refund. <a href="{{ url_for('admin.orders') }}">Review orders</a>.</div>{% endif %}
+  {% if can('content') %}<a class="btn" href="{{ url_for('admin.course_form') }}">New course</a>{% endif %}
+</div>
 
-  <h2>Courses</h2>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Course</th><th>Type</th><th>Status</th><th></th></tr></thead>
-    <tbody>
-      {% for c in courses %}
-        <tr><td><a href="{{ url_for('admin.course_manage', course_id=c.id) }}">{{ c.title }}</a></td>
-          <td class="small">{{ 'Self-paced' if c.course_type == 'self_paced' else 'Cohort' }}</td>
-          <td>{% if c.is_published %}<span class="pill green">Published</span>{% else %}<span class="pill grey">Draft</span>{% endif %}</td>
-          <td><a href="{{ url_for('public.course_detail', slug=c.slug) }}">View page</a></td></tr>
-      {% else %}
-        <tr><td colspan="4">No courses yet. <a href="{{ url_for('admin.course_form') }}">Create your first course</a>.</td></tr>
+<div class="stats">
+  <div class="card stat"><span class="stat-label">Students</span><span class="n">{{ stats.students }}</span></div>
+  <div class="card stat"><span class="stat-label">Active enrollments</span><span class="n">{{ stats.enrollments }}</span></div>
+  {% if can('orders_view') %}<div class="card stat"><span class="stat-label">Revenue (paid)</span><span class="n">{{ stats.revenue_pence|cash }}</span></div>{% endif %}
+  {% if can('finance') %}<a class="card stat stat-link" href="{{ url_for('subscriptions.admin_list') }}"><span class="stat-label">All-Access members</span><span class="n">{{ stats.subscribers_active }}</span></a>{% endif %}
+  {% if can('messages') %}<a class="card stat stat-link" href="{{ url_for('admin.messages') }}"><span class="stat-label">Unread messages</span><span class="n">{{ stats.unread }}</span></a>{% endif %}
+</div>
+
+{#- Each task is only listed for roles that can act on it. -#}
+{% set tasks = [] %}
+{% if stats.refunds and can('finance') %}{% set _ = tasks.append(('warning', stats.refunds ~ ' order' ~ ('s' if stats.refunds != 1) ~ ' need a refund', url_for('admin.orders', status='refund_required'), 'Review orders')) %}{% endif %}
+{% if stats.to_grade and can('grading') %}{% set _ = tasks.append(('info', stats.to_grade ~ ' submission' ~ ('s' if stats.to_grade != 1) ~ ' waiting to be graded', url_for('admin.courses'), 'Open courses')) %}{% endif %}
+{% if stats.posts_to_review and can('content') %}{% set _ = tasks.append(('info', stats.posts_to_review ~ ' student blog post' ~ ('s' if stats.posts_to_review != 1) ~ ' to review', url_for('admin_lms.blog_list', status='pending'), 'Review posts')) %}{% endif %}
+{% if stats.comments_to_review and can('community') %}{% set _ = tasks.append(('info', stats.comments_to_review ~ ' comment' ~ ('s' if stats.comments_to_review != 1) ~ ' waiting for approval', url_for('admin_community.comments'), 'Moderate')) %}{% endif %}
+{% if stats.reviews_to_check and can('community') %}{% set _ = tasks.append(('info', stats.reviews_to_check ~ ' course review' ~ ('s' if stats.reviews_to_check != 1) ~ ' waiting for approval', url_for('reviews.admin_reviews', status='pending'), 'Moderate')) %}{% endif %}
+{% if stats.waiting and can('live') %}{% set _ = tasks.append(('info', stats.waiting ~ ' student' ~ ('s' if stats.waiting != 1) ~ ' on cohort waitlists', url_for('admin.courses'), 'Open a cohort')) %}{% endif %}
+{% if stats.email_backlog and config.MAIL_SERVER and can('comms') %}{% set _ = tasks.append(('warning', stats.email_backlog ~ ' email' ~ ('s' if stats.email_backlog != 1) ~ ' waiting to send. Is the run-jobs schedule running?', url_for('admin.outbox'), 'Email log')) %}{% endif %}
+
+<section class="panel">
+  <h2>Needs attention</h2>
+  {% if tasks %}
+    <ul class="task-list">
+      {% for kind, text, href, cta in tasks %}
+        <li class="task {{ kind }}"><span>{{ text }}</span><a href="{{ href }}">{{ cta }} <span aria-hidden="true">→</span></a></li>
       {% endfor %}
-    </tbody>
-  </table></div>
+    </ul>
+  {% else %}
+    <div class="empty-state card"><strong>All caught up.</strong><span class="small muted">Nothing is waiting for you right now.</span></div>
+  {% endif %}
+</section>
 
-  <h2>Upcoming live sessions</h2>
-  <div class="table-wrap"><table>
+<section class="panel">
+  <div class="section-head"><h2>Courses</h2><a class="small" href="{{ url_for('admin.courses') }}">All courses →</a></div>
+  {% include "admin/_course_table.html" %}
+</section>
+
+{% if can('live') %}
+<section class="panel">
+  <div class="section-head"><h2>Upcoming live sessions</h2><a class="small" href="{{ url_for('live_tools.calendar_view') }}">Calendar →</a></div>
+  <div class="table-wrap card flush"><table>
     <thead><tr><th>When</th><th>Session</th><th>Cohort</th><th>Zoom</th></tr></thead>
     <tbody>
       {% for s in upcoming %}
-        <tr><td>{{ s.starts_at|localtime }}</td><td>{{ s.title }}</td>
+        <tr><td class="nowrap small">{{ s.starts_at|localtime }}</td><td>{{ s.title }}</td>
           <td><a href="{{ url_for('admin.cohort_manage', cohort_id=s.cohort_id) }}">{{ s.cohort_name }}</a></td>
-          <td>{% if s.zoom_url %}<a class="btn btn-sm" href="{{ s.zoom_url }}" target="_blank" rel="noopener">Start</a>{% else %}<span class="pill amber">Link missing</span>{% endif %}</td></tr>
+          <td>{% if s.zoom_url %}<form class="inline" method="post" action="{{ url_for('live_tools.start_meeting', session_id=s.id) }}" target="_blank"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn btn-sm">Start</button></form>{% else %}<span class="pill amber">Link missing</span>{% endif %}</td></tr>
       {% else %}
-        <tr><td colspan="4" class="muted">No upcoming sessions.</td></tr>
+        <tr><td colspan="4"><div class="empty-state"><span class="muted small">No upcoming sessions.</span></div></td></tr>
       {% endfor %}
     </tbody>
   </table></div>
-</div>
+</section>
+{% endif %}
+{% if can('analytics') %}<p class="small"><a href="{{ url_for('analytics.admin_analytics') }}">Open full analytics: sales, engagement and cohort performance →</a></p>{% endif %}
 {% endblock %}

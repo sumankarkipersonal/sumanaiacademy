@@ -5,8 +5,22 @@
     <label class="small" for="coupon-{{ key }}" style="margin-top:.4rem">Coupon code</label>
     <input id="coupon-{{ key }}" name="coupon" autocomplete="off" maxlength="32" style="text-transform: uppercase"></details>
 {% endmacro %}
-{% block title %}{{ course.title }} · {{ config.SITE_NAME }}{% endblock %}
-{% block meta_description %}{{ course.summary }}{% endblock %}
+{% macro gateway_choice(key) %}
+  {% if payment_gateways|length > 1 %}
+    <fieldset class="small"><legend>Pay with</legend>
+      {% for gw, label in payment_gateways %}<label class="option"><input type="radio" name="gateway" value="{{ gw }}" {{ 'checked' if loop.first }}> {{ label }}</label>{% endfor %}</fieldset>
+  {% endif %}
+{% endmacro %}
+{% block title %}{{ course.meta_title or course.title }} · {{ config.SITE_NAME }}{% endblock %}
+{% block meta_description %}{{ course.meta_description or course.summary }}{% endblock %}
+{% block head %}
+  <meta property="og:title" content="{{ course.meta_title or course.title }}">
+  <meta property="og:description" content="{{ course.meta_description or course.summary }}">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="{{ url_for('public.course_detail', slug=course.slug, _external=True) }}">
+  {% if course.thumbnail %}<meta property="og:image" content="{{ url_for('site.media', name=course.thumbnail, _external=True) }}">{% endif %}
+  <script type="application/ld+json">{{ json_ld }}</script>
+{% endblock %}
 {% block content %}
 {% set self_paced = course.course_type == 'self_paced' %}
 <div class="container grid-2">
@@ -16,6 +30,9 @@
       {% if not course.is_published %}<span class="pill amber">Draft — only admins can see this</span>{% endif %}</div>
     <h1>{{ course.title }}</h1>
     {% if course.subtitle %}<p class="lead muted">{{ course.subtitle }}</p>{% endif %}
+    {% if rating.count %}<p class="small"><a href="#reviews"><span class="stars" aria-hidden="true">{{ '★' * (rating.avg|round|int) }}{{ '☆' * (5 - rating.avg|round|int) }}</span>
+      {{ rating.avg }} from {{ rating.count }} review{{ 's' if rating.count != 1 }}</a></p>{% endif %}
+    {% if not preview_embed and course.thumbnail %}<img class="course-hero" src="{{ url_for('site.media', name=course.thumbnail) }}" alt="">{% endif %}
 
     {% if preview_embed %}
       <div class="video"><iframe src="{{ preview_embed }}" title="Course preview" allow="fullscreen; picture-in-picture" loading="lazy"></iframe></div>
@@ -50,12 +67,45 @@
         </ol></section>
     {% endif %}
 
+    {% if course_testimonials %}
+      <section><h2>What students say</h2>
+        <div class="stack">{% for t in course_testimonials %}
+          <blockquote class="card m-0"><p>“{{ t.quote }}”</p><footer class="muted small">— {{ t.name }}{% if t.role %}, {{ t.role }}{% endif %}</footer></blockquote>
+        {% endfor %}</div></section>
+    {% endif %}
+
+    <section id="reviews"><h2>Reviews</h2>
+      {% if rating.count %}<p class="muted"><span class="stars" aria-hidden="true">{{ '★' * (rating.avg|round|int) }}{{ '☆' * (5 - rating.avg|round|int) }}</span> {{ rating.avg }} out of 5 · {{ rating.count }} review{{ 's' if rating.count != 1 }}</p>{% endif %}
+      {% for r in reviews %}
+        <div class="card review"><p class="m-0"><span class="stars" aria-label="{{ r.rating }} out of 5 stars">{{ '★' * r.rating }}{{ '☆' * (5 - r.rating) }}</span>
+          <strong>{{ r.first_name }} {{ r.last_name[:1] }}.</strong> <span class="small muted">{{ r.updated_at[:10]|nicedate }}</span></p>
+          {% if r.body %}<p style="margin:.4rem 0 0; white-space:pre-wrap">{{ r.body }}</p>{% endif %}</div>
+      {% else %}<p class="muted">No reviews yet.</p>{% endfor %}
+      {% if can_review %}
+        <details class="card" {{ 'open' if not my_review }}><summary><strong>{{ 'Update your review' if my_review else 'Review this course' }}</strong>
+          {% if my_review and my_review.status == 'pending' %}<span class="pill amber">awaiting approval</span>{% endif %}</summary>
+          <form class="form" method="post" action="{{ url_for('reviews.submit', slug=course.slug) }}">{{ csrf() }}
+            <fieldset class="star-input"><legend>Your rating</legend>
+              {% for n in range(5, 0, -1) %}<label class="option"><input type="radio" name="rating" value="{{ n }}" required {{ 'checked' if my_review and my_review.rating == n }}> {{ '★' * n }}</label>{% endfor %}</fieldset>
+            <div><label for="review-body">Your review (optional)</label><textarea id="review-body" name="body" maxlength="2000">{{ my_review.body if my_review else '' }}</textarea></div>
+            <div><button class="btn btn-sm">Post review</button></div></form></details>
+      {% endif %}
+    </section>
+
     <section class="card"><h3>Your instructor</h3><p>{{ content.ABOUT_SHORT }}</p>
       <a href="{{ url_for('public.about') }}">More about Suman →</a></section>
   </div>
 
   <aside>
     <div class="sticky stack">
+      {% if is_staff(g.user) %}
+        <div class="card stack staff-view"><span class="pill">Staff view</span>
+          <p class="small m-0">Staff accounts don't enroll or buy.
+            {% if can_preview %}Preview the content as it appears in the course player: nothing you do there is recorded as learning progress.
+            {% else %}Your role doesn't include previewing this course's content.{% endif %}</p>
+          <div class="actions m-0">{% if can_preview %}<a class="btn btn-sm" href="{{ url_for('learn.overview', slug=course.slug) }}">Preview course content</a>{% endif %}
+            {% if can('content') %}<a class="btn btn-outline btn-sm" href="{{ url_for('admin.course_manage', course_id=course.id) }}">Manage course</a>{% endif %}</div></div>
+      {% endif %}
       {% if self_paced %}
         <div class="card stack">
           <span class="pill green">Self-Paced Learning</span>
@@ -63,14 +113,21 @@
           <p class="small">Enroll any time and learn at your own pace.
             {% if course.est_hours %}<br><strong>About {{ course.est_hours }} hours</strong> to complete.{% endif %}
             {% if lesson_count %}<br>{{ lesson_count }} lessons with quizzes.{% endif %}</p>
-          {% if enrolled_self_paced %}
+          {% if is_staff(g.user) %}
+          {% elif enrolled_self_paced %}
             <a class="btn btn-success" href="{{ url_for('learn.overview', slug=course.slug) }}">You're enrolled — continue learning</a>
           {% else %}
+            {% if has_plan %}
+              <a class="btn btn-success" href="{{ url_for('learn.overview', slug=course.slug) }}">Included in your All-Access plan: start learning</a>
+            {% else %}
             <form class="stack" method="post" action="{{ url_for('payments.enroll_self_paced', course_id=course.id) }}">{{ csrf() }}
-              {{ coupon_field('sp') }}
+              {% if course.price_pence %}{{ gateway_choice('sp') }}{{ coupon_field('sp') }}{% endif %}
               <div><button class="btn" type="submit">Enroll Now</button></div></form>
             {% if not g.user %}<p class="small muted">You'll be asked to log in or register first.</p>{% endif %}
+            {% if in_plan %}<p class="small">Or get it with <a href="{{ url_for('subscriptions.pricing') }}">All-Access</a>, along with every other self-paced course.</p>{% endif %}
+            {% endif %}
           {% endif %}
+          {% if course.certificate_price_pence %}<p class="small muted">Certificate of completion: {{ course.certificate_price_pence|money }} (optional, after you finish).</p>{% endif %}
         </div>
       {% else %}
         {% for item in cohorts %}
@@ -85,16 +142,21 @@
               {% if av.state == 'open' %}<span class="seats">{{ av.seats_left }} seat{{ 's' if av.seats_left != 1 }} remaining!</span>{% endif %}</p>
             {% if c.enrollment_deadline %}<p class="small muted">Enroll by {{ c.enrollment_deadline|localtime }}</p>{% endif %}
 
-            {% if item.enrolled %}
+            {% if is_staff(g.user) %}
+              {% if can('live') %}<a class="btn btn-outline btn-sm" href="{{ url_for('admin.cohort_manage', cohort_id=c.id) }}">Manage cohort</a>{% endif %}
+            {% elif item.enrolled %}
               <a class="btn btn-success" href="{{ url_for('student.course', cohort_id=c.id) }}">You're enrolled — go to course</a>
             {% elif av.can_enroll %}
               <form class="stack" method="post" action="{{ url_for('payments.enroll', cohort_id=c.id) }}">{{ csrf() }}
-                {{ coupon_field(c.id) }}
+                {% if c.price_pence %}{{ gateway_choice(c.id) }}{{ coupon_field(c.id) }}{% endif %}
                 <div><button class="btn" type="submit">{{ av.cta_label }}</button></div></form>
               {% if not g.user %}<p class="small muted">You'll be asked to log in or register first.</p>{% endif %}
-            {% elif av.state == 'full' %}
-              <button class="btn" disabled>Sold Out</button>
-              <p class="small"><a href="{{ url_for('public.contact') }}">Contact me</a> to join the waitlist.</p>
+            {% elif av.can_join_waitlist %}
+              <button class="btn" disabled>{{ av.cta_label }}</button>
+              <form method="post" action="{{ url_for('waitlist.join_cohort', cohort_id=c.id) }}">{{ csrf() }}
+                {% if item.waiting %}<p class="small m-0">✓ You're on the waitlist. <input type="hidden" name="leave" value="1"><button class="link-btn small">Leave it</button></p>
+                {% else %}<button class="btn btn-outline btn-sm">Join the waitlist</button>
+                  <p class="small muted" style="margin:.3rem 0 0">We'll email you the moment a seat opens.</p>{% endif %}</form>
             {% else %}
               <button class="btn" disabled>{{ av.cta_label }}</button>
             {% endif %}
@@ -107,10 +169,20 @@
             {% endif %}
           </div>
         {% else %}
-          <div class="card"><h3>No upcoming cohort yet</h3>
-            <p class="muted">The next cohort hasn't been scheduled. <a href="{{ url_for('public.contact') }}">Ask to be notified</a>.</p></div>
+          <div class="card stack"><h3>No upcoming cohort yet</h3>
+            <p class="muted m-0">The next cohort hasn't been scheduled yet.</p>
+            {% if is_staff(g.user) %}
+            {% elif g.user %}
+              <form method="post" action="{{ url_for('waitlist.notify_me', course_id=course.id) }}">{{ csrf() }}
+                {% if notify_me %}<p class="small m-0">✓ We'll email you when dates are announced. <input type="hidden" name="leave" value="1"><button class="link-btn small">Stop</button></p>
+                {% else %}<button class="btn btn-outline btn-sm">Notify me about the next cohort</button>{% endif %}</form>
+            {% else %}<a class="btn btn-outline btn-sm" href="{{ url_for('auth.login', next=request.path) }}">Log in to get notified</a>{% endif %}</div>
         {% endfor %}
       {% endif %}
+      {% for b in bundles %}
+        <a class="card bundle-link" href="{{ url_for('shop.bundle', slug=b.slug) }}"><span class="pill">Bundle</span>
+          <strong>{{ b.title }}</strong><br><span class="small muted">Save by getting this course with others: {{ b.price_pence|money }}</span></a>
+      {% endfor %}
     </div>
   </aside>
 </div>

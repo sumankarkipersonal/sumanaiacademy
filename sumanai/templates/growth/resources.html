@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Free resources · {{ config.SITE_NAME }}{% endblock %}
+{% block meta_description %}Free cheat sheets, notebooks and guides for learning AI, Python and web development.{% endblock %}
+{% block content %}
+<div class="container stack">
+  <div><h1>Free resources</h1>
+    <p class="lead muted">Cheat sheets, notebooks and guides. Tell us where to send it and the download link arrives by email.</p></div>
+  <div class="grid">
+    {% for lm in rows %}
+      <form class="card stack" id="lm-{{ lm.id }}" method="post" action="{{ url_for('growth.request_download', slug=lm.slug) }}">{{ csrf() }}
+        <h2 style="margin:0; font-size:1.15rem">{{ lm.title }}</h2>
+        {% if lm.description %}<p class="small muted m-0">{{ lm.description }}</p>{% endif %}
+        <div><label for="fn-{{ lm.id }}">First name (optional)</label><input id="fn-{{ lm.id }}" name="first_name" autocomplete="given-name" value="{{ g.user.first_name if g.user else '' }}"></div>
+        <div><label for="em-{{ lm.id }}">Email</label><input id="em-{{ lm.id }}" type="email" name="email" required autocomplete="email" value="{{ g.user.email if g.user else '' }}"></div>
+        <label class="option small"><input type="checkbox" name="subscribe" value="1"> Also send me new courses &amp; free resources (about twice a month, unsubscribe any time)</label>
+        <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <div><button class="btn btn-sm">Email me the download</button></div>
+      </form>
+    {% else %}<div class="card"><p class="muted m-0">New free resources are on the way.</p></div>{% endfor %}
+  </div>
+  <p class="small muted">We only use your email to send the link{{ ' and, if you tick the box, our newsletter' }}. See the <a href="{{ url_for('site.privacy') }}">privacy policy</a>.</p>
+</div>
+{% endblock %}

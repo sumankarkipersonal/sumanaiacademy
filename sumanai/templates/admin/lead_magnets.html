@@ -1,0 +1,28 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <div class="actions m-0 between">
+    <h1 class="m-0">Free resources (lead magnets)</h1>
+    <div class="actions m-0"><a class="btn btn-ghost" href="{{ url_for('growth.admin_sequences') }}">Email sequences</a>
+      <a class="btn btn-ghost" href="{{ url_for('growth.resources') }}">View page</a></div></div>
+  <p class="muted">Visitors enter their email to get a download link (valid 7 days). They join the newsletter only if they tick the box.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Resource</th><th>File</th><th>Downloads</th><th>Newsletter sign-ups</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for lm in rows %}
+      <tr><td><strong>{{ lm.title }}</strong>{% if lm.description %}<br><span class="small muted">{{ lm.description|truncate(80) }}</span>{% endif %}</td>
+        <td class="small">{{ lm.original_name }}</td><td>{{ lm.downloads }}</td><td>{{ lm.signups }}</td>
+        <td><span class="pill {{ 'green' if lm.is_published else 'grey' }}">{{ 'live' if lm.is_published else 'hidden' }}</span></td>
+        <td class="small"><form class="inline" method="post" action="{{ url_for('growth.admin_lead_magnet_action', lm_id=lm.id, action='toggle') }}">{{ csrf() }}<button class="link-btn">{{ 'hide' if lm.is_published else 'publish' }}</button></form> ·
+          <form class="inline" method="post" action="{{ url_for('growth.admin_lead_magnet_action', lm_id=lm.id, action='delete') }}" data-confirm="Delete {{ lm.title }}?">{{ csrf() }}<button class="link-btn">delete</button></form></td></tr>
+    {% else %}<tr><td colspan="6" class="muted">None yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <form class="form card" method="post" enctype="multipart/form-data" style="max-width:640px">{{ csrf() }}
+    <h2 class="m-0">Add a free resource</h2>
+    <div><label for="lm-title">Title</label><input id="lm-title" name="title" required maxlength="200" placeholder="Python cheat sheet"></div>
+    <div><label for="lm-desc">Description</label><textarea id="lm-desc" name="description" maxlength="600" style="min-height:70px"></textarea></div>
+    <div><label for="lm-file">File (PDF, ZIP, notebook…, up to 50 MB)</label><input id="lm-file" type="file" name="file" required></div>
+    <div><button class="btn btn-sm">Publish</button></div>
+  </form>
+</div>
+{% endblock %}

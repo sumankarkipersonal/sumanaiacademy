@@ -2,9 +2,10 @@
 filters, featured posts, post pages with author attribution, and comments."""
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
-from .db import execute, query
+from .db import execute, page_arg, query, sql_int
 from .lms import render_markdown
 from .notifications import notify
+from .permissions import has_permission, is_staff
 from .security import login_required
 from .settings import setting_on
 from .timeutil import utcnow_iso
@@ -26,7 +27,7 @@ def latest_posts(limit: int = 3):
 def index():
     q, category, tag = request.args.get("q", "").strip(), request.args.get("category", ""), request.args.get("tag", "").strip()
     by = request.args.get("by", "")
-    page = max(request.args.get("page", 1, type=int), 1)
+    page = page_arg()
     sql, params = _LIST_SQL, []
     if q:
         sql += " AND (b.title LIKE ? OR b.excerpt LIKE ? OR b.body LIKE ?)"
@@ -55,7 +56,7 @@ def _visible_post(slug):
               "JOIN users u ON u.id = b.author_id WHERE slug = ?", (slug,), one=True)
     if p is None:
         abort(404)
-    is_admin = bool(g.user) and g.user["role"] == "admin"
+    is_admin = has_permission(g.user, "community") or has_permission(g.user, "content")
     is_author = bool(g.user) and g.user["id"] == p["author_id"]
     if p["status"] != "published" and not (is_admin or is_author):
         abort(404)
@@ -93,7 +94,7 @@ def comment(slug):
     if not body or len(body) > MAX_COMMENT:
         flash(f"Comments need some text (up to {MAX_COMMENT} characters).", "error")
         return redirect(back)
-    parent_id = request.form.get("parent_id", type=int)
+    parent_id = request.form.get("parent_id", type=sql_int)
     parent = None
     if parent_id:
         parent = query("SELECT * FROM blog_comments WHERE id = ? AND post_id = ? AND status = 'approved'",
@@ -102,7 +103,7 @@ def comment(slug):
             abort(400)
         if parent["parent_id"]:  # keep threads one level deep
             parent = query("SELECT * FROM blog_comments WHERE id = ?", (parent["parent_id"],), one=True)
-    held = setting_on("comments_require_approval") and g.user["role"] != "admin"
+    held = setting_on("comments_require_approval") and not is_staff(g.user)
     cid = execute("INSERT INTO blog_comments (post_id, user_id, parent_id, body, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                   (p["id"], g.user["id"], parent["id"] if parent else None, body, "pending" if held else "approved", utcnow_iso()))
     if held:
@@ -130,7 +131,7 @@ def delete_comment(comment_id):
               (comment_id,), one=True)
     if c is None:
         abort(404)
-    if c["user_id"] != g.user["id"] and g.user["role"] != "admin":
+    if c["user_id"] != g.user["id"] and not has_permission(g.user, "community"):
         abort(403)
     execute("DELETE FROM blog_comments WHERE id = ?", (comment_id,))
     flash("Comment deleted.", "info")

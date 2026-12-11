@@ -1,8 +1,7 @@
-{% extends "base.html" %}
-{% from "_macros.html" import csrf, field %}
+{% extends "student/_layout.html" %}
+{% from "_macros.html" import image_upload, csrf, field %}
 {% block title %}{{ 'Edit post' if post else 'Write a post' }} · {{ config.SITE_NAME }}{% endblock %}
-{% block content %}
-<div class="container stack">
+{% block account %}
   <p class="small"><a href="{{ url_for('myblog.index') }}">← My blog posts</a></p>
   <h1>{{ 'Edit post' if post else 'Write a post' }}</h1>
   {% if post and post.status == 'rejected' and post.review_feedback %}
@@ -22,12 +21,12 @@
         <p class="small muted" style="margin:0 0 .4rem">Formatting with Markdown: <code>## Heading</code>, <code>**bold**</code>, <code>[link](https://…)</code>, <code>`code`</code> and <code>```</code> code blocks.</p>
         <textarea id="body" name="body" style="min-height: 360px; font-family: ui-monospace, monospace; font-size: .9rem">{{ form.get('body', '') }}</textarea>
         {% if errors.body %}<div class="field-error">{{ errors.body }}</div>{% endif %}</div>
-      <div class="actions" style="margin:0">
+      <div class="actions m-0">
         <button class="btn" name="action" value="submit">Submit for review</button>
         <button class="btn btn-outline" name="action" value="draft">Save draft</button>
       </div>
     </form>
-    <div class="card"><p class="small muted" style="margin-top:0">Preview (last saved)</p><div class="prose">{{ preview }}</div></div>
+    {{ image_upload(url_for('content_uploads.student_image'), 'body') }}
+    <div class="card"><p class="small muted mt-0">Preview (last saved)</p><div class="prose">{{ preview }}</div></div>
   </div>
-</div>
 {% endblock %}

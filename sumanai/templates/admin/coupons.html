@@ -2,8 +2,8 @@
 {% from "_macros.html" import csrf %}
 {% block admin %}
 <div class="stack">
-  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
-    <h1 style="margin:0">Coupons</h1>
+  <div class="actions m-0 between">
+    <h1 class="m-0">Coupons</h1>
     <a class="btn" href="{{ url_for('admin_community.coupon_form') }}">+ New coupon</a>
   </div>
   <p class="muted">Students enter codes on the course page when they enroll. Usage counts paid orders; a checkout in progress holds a use for up to two hours.</p>

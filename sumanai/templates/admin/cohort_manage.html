@@ -12,7 +12,7 @@
   <section id="sessions">
     <h2>Live sessions &amp; Zoom links</h2>
     <p class="small muted">Enter times in {{ config.DEFAULT_TIMEZONE }}. Students see them converted to their own time zone.</p>
-    <div class="actions" style="margin:0">
+    <div class="actions m-0">
       {% if not sessions %}
         <form class="inline" method="post" action="{{ url_for('admin.cohort_generate_sessions', cohort_id=cohort.id) }}">{{ csrf() }}
           <button class="btn btn-sm">Generate schedule from course template</button></form>
@@ -30,23 +30,27 @@
           <td>{{ s.starts_at|localtime }}</td>
           <td><strong>{{ s.title }}</strong>{% if s.agenda %}<br><span class="small muted">{{ s.agenda }}</span>{% endif %}</td>
           <td>{% if s.zoom_url %}<span class="pill green">Set</span>{% else %}<span class="pill amber">Missing</span>{% endif %}
-              {% if s.recording_url %}<span class="pill">Recording</span>{% endif %}</td>
+              {% if s.recording_url or s.recording_file %}<span class="pill">Recording{{ '' if s.recording_published else ' (hidden)' }}</span>{% endif %}
+              {% set att = attendance.get(s.id) %}{% if att %}<br><span class="small muted">{{ att.here }}/{{ att.n }} attended</span>{% endif %}</td>
           <td>
+            <a class="small" href="{{ url_for('live_tools.attendance', session_id=s.id) }}">Attendance &amp; recording</a> ·
+            {% if s.zoom_url and s.status != 'cancelled' %}<form class="inline" method="post" action="{{ url_for('live_tools.start_meeting', session_id=s.id) }}" target="_blank">{{ csrf() }}<button class="link-btn small">Start as host</button></form> ·{% endif %}
             <details class="edit"><summary>Edit</summary>
               <form class="form" method="post" action="{{ url_for('admin.session_update', session_id=s.id) }}">{{ csrf() }}
-                <div><label>Title</label><input name="title" value="{{ s.title }}" required></div>
-                <div><label>Agenda</label><input name="agenda" value="{{ s.agenda }}"></div>
+                <div><label>Title <input name="title" value="{{ s.title }}" required></label></div>
+                <div><label>Agenda <input name="agenda" value="{{ s.agenda }}"></label></div>
                 <div class="row">
-                  <div><label>Starts</label><input type="datetime-local" name="starts_at" value="{{ to_local_input(s.starts_at) }}" required></div>
-                  <div><label>Ends</label><input type="datetime-local" name="ends_at" value="{{ to_local_input(s.ends_at) }}" required></div>
+                  <div><label>Starts <input type="datetime-local" name="starts_at" value="{{ to_local_input(s.starts_at) }}" required></label></div>
+                  <div><label>Ends <input type="datetime-local" name="ends_at" value="{{ to_local_input(s.ends_at) }}" required></label></div>
                 </div>
-                <div><label>Zoom join link</label><input type="url" name="zoom_url" value="{{ s.zoom_url }}" placeholder="https://zoom.us/j/..."></div>
-                <div><label>Recording link (optional)</label><input type="url" name="recording_url" value="{{ s.recording_url }}" placeholder="https://vimeo.com/..."></div>
+                <div><label>Zoom join link <input type="url" name="zoom_url" value="{{ s.zoom_url }}" placeholder="https://zoom.us/j/..."></label></div>
+                <div><label>Recording link (optional) <input type="url" name="recording_url" value="{{ s.recording_url }}" placeholder="https://vimeo.com/..."></label></div>
                 <label><input type="checkbox" name="notify" value="1" checked> Email enrolled students if the time changes</label>
                 <div><button class="btn btn-sm">Save</button></div>
               </form>
             </details>
-            <form class="inline" method="post" action="{{ url_for('admin.session_cancel', session_id=s.id) }}">{{ csrf() }}
+            <form class="inline" method="post" action="{{ url_for('admin.session_cancel', session_id=s.id) }}"
+                  data-confirm="{{ ('Restore “' ~ s.title ~ '”? Students are not notified automatically.') if s.status == 'cancelled' else ('Cancel “' ~ s.title ~ '” and email every student in this cohort?') }}">{{ csrf() }}
               <input type="hidden" name="notify" value="1">
               <button class="link-btn small">{{ 'Restore' if s.status == 'cancelled' else 'Cancel & notify' }}</button></form> ·
             <form class="inline" method="post" action="{{ url_for('admin.session_delete', session_id=s.id) }}" data-confirm="Delete this session permanently?">{{ csrf() }}
@@ -59,14 +63,27 @@
 
     <form class="form card" method="post" action="{{ url_for('admin.session_create', cohort_id=cohort.id) }}">{{ csrf() }}
       <h3>Add live session</h3>
-      <div class="row"><div><label>Title</label><input name="title" required placeholder="Week 1 · Class 1"></div>
-        <div><label>Agenda (optional)</label><input name="agenda"></div></div>
-      <div class="row"><div><label>Starts</label><input type="datetime-local" name="starts_at" required></div>
-        <div><label>Ends</label><input type="datetime-local" name="ends_at" required></div></div>
-      <div class="row"><div><label>Zoom join link</label><input type="url" name="zoom_url" placeholder="https://zoom.us/j/..."></div>
-        <div><label>Recording link (optional)</label><input type="url" name="recording_url"></div></div>
+      <div class="row"><div><label>Title <input name="title" required placeholder="Week 1 · Class 1"></label></div>
+        <div><label>Agenda (optional) <input name="agenda"></label></div></div>
+      <div class="row"><div><label>Starts <input type="datetime-local" name="starts_at" required></label></div>
+        <div><label>Ends <input type="datetime-local" name="ends_at" required></label></div></div>
+      <div class="row"><div><label>Zoom join link <input type="url" name="zoom_url" placeholder="https://zoom.us/j/..."></label></div>
+        <div><label>Recording link (optional) <input type="url" name="recording_url"></label></div></div>
       <div><button class="btn btn-sm">Add session</button></div>
     </form>
+  </section>
+
+  <section id="waitlist">
+    <h2>Waitlist ({{ waitlist|length }})</h2>
+    {% if waitlist %}
+      <p class="small muted">When a seat frees up, <code>run-jobs</code> emails the next person(s) in line. Seats go to whoever enrolls first.</p>
+      <div class="table-wrap"><table><thead><tr><th>#</th><th>Student</th><th>Joined</th><th>Notified</th><th></th></tr></thead><tbody>
+        {% for w in waitlist %}<tr><td>{{ loop.index }}</td><td>{{ w.first_name }} {{ w.last_name }}<br><span class="small muted">{{ w.email }}</span></td>
+          <td class="small">{{ w.created_at|localtime('%d %b %Y') }}</td><td class="small">{{ w.notified_at|localtime('%d %b %H:%M') if w.notified_at else '—' }}</td>
+          <td><form class="inline" method="post" action="{{ url_for('waitlist.admin_remove', cohort_id=cohort.id, entry_id=w.id) }}" data-confirm="Remove {{ w.email or 'this person' }} from the waitlist?">{{ csrf() }}<button class="link-btn small">remove</button></form></td></tr>{% endfor %}
+      </tbody></table></div>
+      <form class="inline" method="post" action="{{ url_for('waitlist.admin_renotify', cohort_id=cohort.id) }}">{{ csrf() }}<button class="btn btn-ghost btn-sm">Notify everyone again next time seats open</button></form>
+    {% else %}<p class="small muted">Nobody is waiting. Students can join the waitlist when this cohort is full or set to "Waitlist only".</p>{% endif %}
   </section>
 
   <section id="students">
@@ -86,7 +103,7 @@
     </table></div>
     <form class="form card" method="post" action="{{ url_for('admin.enrollment_add', cohort_id=cohort.id) }}">{{ csrf() }}
       <h3>Enroll a student manually (complimentary)</h3>
-      <div><label>Student's account email</label><input type="email" name="email" required></div>
+      <div><label>Student's account email <input type="email" name="email" required></label></div>
       <label><input type="checkbox" name="override" value="1"> Allow over capacity</label>
       <div><button class="btn btn-sm">Enroll</button></div>
     </form>

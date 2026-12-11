@@ -1,10 +1,9 @@
-{% extends "base.html" %}
+{% extends "student/_layout.html" %}
 {% from "_macros.html" import csrf %}
 {% block title %}Notifications · {{ config.SITE_NAME }}{% endblock %}
-{% block content %}
-<div class="narrow stack" style="width: min(760px, 92vw)">
-  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
-    <h1 style="margin:0">Notifications</h1>
+{% block account %}
+  <div class="actions m-0 between">
+    <h1 class="m-0">Notifications</h1>
     <form method="post" action="{{ url_for('notifications.read_all') }}">{{ csrf() }}
       <button class="btn btn-ghost btn-sm">Mark all as read</button></form>
   </div>
@@ -23,5 +22,4 @@
     {% if page > 1 %}<a class="btn btn-ghost" href="{{ url_for('notifications.index', page=page - 1) }}">← Newer</a>{% endif %}
     {% if has_more %}<a class="btn btn-ghost" href="{{ url_for('notifications.index', page=page + 1) }}">Older →</a>{% endif %}
   </div>
-</div>
 {% endblock %}

@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: ruff check sumanai tests
+      - name: Security lint (bandit, high severity fails the build)
+        run: bandit -q -r sumanai -lll
+      - name: Dependency vulnerabilities (pip-audit)
+        run: pip-audit -r requirements.txt
+      - name: Migrations apply cleanly to an empty database
+        run: |
+          SECRET_KEY=ci DATABASE_PATH=/tmp/ci.sqlite3 flask --app sumanai init-db
+          SECRET_KEY=ci DATABASE_PATH=/tmp/ci.sqlite3 flask --app sumanai init-db | grep -q "up to date"
+      - name: Tests
+        run: pytest

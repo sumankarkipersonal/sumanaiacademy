@@ -7,16 +7,42 @@
 {% if preview_only %}
   <div class="flash info">You're viewing a free preview. <a href="{{ url_for('public.course_detail', slug=course.slug) }}">Enroll</a> to unlock the full course.</div>
 {% endif %}
-{% if embed %}
+{% if locked_until %}
+  <div class="card stack" style="text-align:center">
+    <p class="price m-0">🔒</p>
+    <h2 class="m-0">This lesson unlocks {{ locked_until.isoformat()|localtime }}</h2>
+    <p class="muted">Lessons in this course are released on a schedule. We'll send you a notification when it opens.</p>
+    <div><a class="btn btn-ghost" href="{{ url_for('learn.overview', slug=course.slug) }}">Back to the course</a></div>
+  </div>
+{% else %}
+{% if video_src %}
+  <div class="video"><video controls preload="metadata" playsinline controlslist="nodownload" src="{{ video_src }}">
+    Your browser can't play this video. <a href="{{ video_src }}">Open it directly</a>.</video></div>
+{% elif embed %}
   <div class="video"><iframe src="{{ embed }}" title="{{ lesson.title }}" allow="fullscreen; picture-in-picture" loading="lazy"></iframe></div>
 {% endif %}
-<article class="prose">{{ body }}</article>
+<article class="prose"{% if not preview_only and g.user and not staff_preview %} data-heartbeat="{{ url_for('learn.lesson_time', slug=course.slug, lesson_id=lesson.id) }}"{% endif %}>{{ body }}</article>
 
-{% if not preview_only %}
+{% if resources %}
+  <section class="card"><h3 class="mt-0">Lesson resources</h3>
+    <ul>{% for r in resources %}<li><a href="{{ url_for('learn.resource_download', slug=course.slug, resource_id=r.id) }}">⬇ {{ r.title }}</a>
+      <span class="small muted">{{ r.original_name }}</span></li>{% endfor %}</ul></section>
+{% endif %}
+{% if lesson_quizzes %}
+  <section class="card"><h3 class="mt-0">Check your understanding</h3>
+    <ul>{% for qz in lesson_quizzes %}<li><a href="{{ url_for('learn.quiz', slug=course.slug, quiz_id=qz.id) }}">Quiz: {{ qz.title }}</a>
+      {% if qz.time_limit_minutes %}<span class="pill grey">⏱ {{ qz.time_limit_minutes }} min</span>{% endif %}</li>{% endfor %}</ul></section>
+{% endif %}
+{% endif %}
+
+{% if not preview_only and not locked_until %}
 <div class="card actions" style="justify-content: space-between; align-items: center">
   <div>{% if prev_id %}<a class="btn btn-ghost" href="{{ url_for('learn.lesson', slug=course.slug, lesson_id=prev_id) }}">← Previous</a>{% endif %}</div>
-  <div class="actions" style="margin:0">
-    {% if done %}
+  <div class="actions m-0">
+    {% if staff_preview %}
+      <span class="small muted">Staff preview: nothing is recorded</span>
+      {% if next_id %}<a class="btn" href="{{ url_for('learn.lesson', slug=course.slug, lesson_id=next_id) }}">Next lesson →</a>{% endif %}
+    {% elif done %}
       <span class="pill green">✓ Completed</span>
       <form class="inline" method="post" action="{{ url_for('learn.lesson_complete', slug=course.slug, lesson_id=lesson.id) }}">{{ csrf() }}
         <input type="hidden" name="done" value="0"><button class="link-btn small">Mark as not done</button></form>

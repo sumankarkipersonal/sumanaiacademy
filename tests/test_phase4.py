@@ -71,7 +71,7 @@ def test_phase3_database_upgrades_in_place(tmp_path):
     conn.close()
     app = create_app(TestConfig, DATABASE=str(path))
     with app.app_context():
-        assert db.init_db() == ["0004_phase4"]
+        assert db.init_db() == ["0004_phase4", "0005_phase5", "0006_phase6", "0007_hardening", "0008_account_erasure"]
         u = db.query("SELECT * FROM users WHERE id = 1", one=True)
         assert (u["marketing_opt_in"], u["show_on_leaderboard"], u["utm_source"]) == (0, 0, "")
         assert db.query("SELECT headers FROM outbox", one=True)["headers"] == ""

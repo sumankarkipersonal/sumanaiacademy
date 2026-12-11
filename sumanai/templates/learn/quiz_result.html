@@ -3,11 +3,13 @@
 {% block player %}
 <h1>{{ quiz.title }}</h1>
 <div class="card stack">
-  <p class="price" style="margin:0">{{ attempt.score }} / {{ attempt.max_score }}
+  <p class="price m-0">{{ attempt.score }} / {{ attempt.max_score }}
     <span class="small muted">({{ (attempt.score * 100 / attempt.max_score)|round|int if attempt.max_score else 0 }}%)</span></p>
+  {% if attempt.timed_out %}<div class="flash warning">Time ran out before these answers arrived.</div>{% endif %}
+  {% if attempt.override_note %}<div class="flash info">Your instructor adjusted this score: {{ attempt.override_note }}</div>{% endif %}
   {% if attempt.passed %}<div class="flash success">Passed — well done!</div>
   {% else %}<div class="flash warning">Not quite: you need {{ quiz.pass_percent }}% to pass.</div>{% endif %}
-  <div class="actions" style="margin:0">
+  <div class="actions m-0">
     {% if can_retry %}<a class="btn" href="{{ url_for('learn.quiz', slug=course.slug, quiz_id=quiz.id) }}">Try again</a>{% endif %}
     <a class="btn btn-ghost" href="{{ url_for('learn.overview', slug=course.slug) }}">Back to course</a>
   </div>
@@ -16,7 +18,8 @@
 {% for q in questions %}
   {% set given = answers.get(q.id|string, '') %}
   <div class="card question {{ 'right' if results[q.id] else 'wrong' }}">
-    <p><strong>{{ loop.index }}. {{ q.prompt|md_inline }}</strong></p>
+    {% set parts = blank_parts(q.prompt) if q.kind == 'fill_blank' else none %}
+    <p><strong>{{ loop.index }}. {% if parts %}{{ parts[0]|md_inline }} ______ {{ parts[1]|md_inline }}{% else %}{{ q.prompt|md_inline }}{% endif %}</strong></p>
     <p class="small">Your answer:
       {% if q.kind == 'mcq' %}{% set opts = options_of(q) %}{{ opts[given|int]|md_inline if given and given|int < opts|length else '—' }}
       {% elif q.kind == 'true_false' %}{{ given|capitalize or '—' }}

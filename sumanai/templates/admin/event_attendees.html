@@ -1,0 +1,27 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <p class="small"><a href="{{ url_for('events.admin_list') }}">← Events</a></p>
+  <h1>{{ event.title }}</h1>
+  <p class="muted">{{ kinds[event.kind] }} · {{ event.starts_at|localtime }} · {{ rows|selectattr('status', 'equalto', 'active')|list|length }} registered</p>
+  <div class="actions m-0">
+    <a class="btn btn-outline btn-sm" href="{{ url_for('events.admin_attendees', event_id=event.id, format='csv') }}">⬇ Export CSV</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('events.admin_form', event_id=event.id) }}">Edit event</a>
+  </div>
+  <form method="post" action="{{ url_for('events.admin_attendance', event_id=event.id) }}">{{ csrf() }}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Attended</th><th>Name</th><th>Email</th><th>Ticket</th><th>Registered</th></tr></thead>
+      <tbody>{% for r in rows %}
+        <tr class="{{ 'is-cancelled' if r.status == 'cancelled' }}">
+          <td><input type="checkbox" name="attended" value="{{ r.id }}" {{ 'checked' if r.attended }} aria-label="{{ r.first_name }} attended"></td>
+          <td>{{ r.first_name }} {{ r.last_name }}{% if r.status == 'cancelled' %} <span class="pill grey">cancelled</span>{% endif %}</td>
+          <td class="small">{{ r.email }}</td>
+          <td class="small">{{ r.amount_pence|money if r.order_id else 'Free' }}</td>
+          <td class="small">{{ r.created_at|localtime('%d %b %H:%M') }}</td></tr>
+      {% else %}<tr><td colspan="5" class="muted">No registrations yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if rows %}<p><button class="btn btn-sm">Save attendance</button></p>{% endif %}
+  </form>
+</div>
+{% endblock %}

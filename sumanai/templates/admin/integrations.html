@@ -1,0 +1,17 @@
+{% extends "admin/_layout.html" %}
+{% block admin %}
+<div class="stack">
+  <h1>Integrations</h1>
+  <p class="muted">Keys and secrets are set in the server's <code>.env</code> file (never stored in the database). Restart the app after changing them.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Service</th><th>Status</th><th>Setting</th></tr></thead>
+    <tbody>{% for name, status, env, ok in rows %}
+      <tr><td><strong>{{ name }}</strong></td>
+        <td><span class="pill {{ 'green' if ok else 'amber' }}">{{ '✓' if ok else '!' }}</span> {{ status }}</td>
+        <td class="small"><code>{{ env }}</code></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="small muted">Stripe webhook URL: <code>{{ url_for('payments.stripe_webhook', _external=True) }}</code>
+    (events: checkout.session.completed, invoice.paid, customer.subscription.deleted).</p>
+</div>
+{% endblock %}

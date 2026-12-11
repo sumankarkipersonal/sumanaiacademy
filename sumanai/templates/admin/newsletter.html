@@ -2,8 +2,8 @@
 {% from "_macros.html" import csrf, field %}
 {% block admin %}
 <div class="stack">
-  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
-    <h1 style="margin:0">Newsletter &amp; integrations</h1>
+  <div class="actions m-0 between">
+    <h1 class="m-0">Newsletter &amp; integrations</h1>
     <a class="btn btn-ghost btn-sm" href="{{ url_for('marketing.subscribers_csv') }}">⬇ Subscribers CSV (with consent dates)</a>
   </div>
   <div class="stats">
@@ -16,17 +16,19 @@
       <div class="n" style="font-size:1.1rem">{{ 'Connected' if integrations.crm else 'Not set up' }}</div>
       <div class="small muted">{% if integrations.crm %}{{ integrations.crm_pending }} event(s) queued{% if integrations.crm_failing %} · <strong>{{ integrations.crm_failing }} failing</strong>{% endif %}{% else %}set CRM_WEBHOOK_URL in .env{% endif %}</div></div>
   </div>
-  {% if sources %}<p class="small muted" style="margin:0">Where subscribers signed up: {% for s in sources %}{{ s.src }} {{ s.n }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  {% if sources %}<p class="small muted m-0">Where subscribers signed up: {% for s in sources %}{{ s.src }} {{ s.n }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
 
   <div class="grid-2 even">
     <form class="form card" method="post" novalidate>{{ csrf() }}
-      <h2 style="margin:0">Send a newsletter</h2>
+      <h2 class="m-0">Send a newsletter</h2>
       {{ field("subject", "Subject", form, errors, attrs='maxlength="200"') }}
       {{ field("body", "Message (plain text)", form, errors, type="textarea", attrs='style="min-height:240px"') }}
-      <p class="small muted" style="margin:0">Goes to {{ counts.get('subscribed', 0) }} subscriber(s). An unsubscribe link and one-click unsubscribe headers are added automatically.</p>
-      <div class="actions" style="margin:0">
+      <div><label for="segment">Send to</label><select id="segment" name="segment">
+        {% for key, label in segments %}<option value="{{ key }}" {{ 'selected' if form.get('segment') == key }}>{{ label }}</option>{% endfor %}</select></div>
+      <p class="small muted m-0">{{ counts.get('subscribed', 0) }} subscriber(s) in total; segments only ever include people who subscribed. An unsubscribe link and one-click unsubscribe headers are added automatically.</p>
+      <div class="actions m-0">
         <button class="btn btn-ghost" name="action" value="test">Send a test to me</button>
-        <button class="btn" name="action" value="send" {{ 'disabled' if not counts.get('subscribed') }}>Send to all subscribers</button>
+        <button class="btn" name="action" value="send" {{ 'disabled' if not counts.get('subscribed') }}>Send to this segment</button>
       </div>
     </form>
     <section class="stack">

@@ -1,0 +1,25 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack" style="width:min(720px,100%)">
+  <p class="small"><a href="{{ url_for('admin.course_manage', course_id=course.id) }}">← {{ course.title }}</a></p>
+  <h1>Thumbnail, SEO &amp; certificate</h1>
+  <form class="form card" method="post" enctype="multipart/form-data">{{ csrf() }}
+    <div><label for="thumbnail">Course thumbnail (shown on the course list and when shared; 1200×630 works best)</label>
+      <input id="thumbnail" type="file" name="thumbnail" accept="image/png,image/jpeg,image/webp">
+      {% if course.thumbnail %}<p class="small"><img src="{{ url_for('site.media', name=course.thumbnail) }}" alt="Current thumbnail" style="max-width:240px;border-radius:8px"><br>
+        <label class="option"><input type="checkbox" name="remove_thumbnail" value="1"> Remove</label></p>{% endif %}</div>
+    <div><label for="meta_title">Search engine title (optional, up to 70 characters)</label>
+      <input id="meta_title" name="meta_title" maxlength="70" value="{{ course.meta_title }}" placeholder="{{ course.title }}"></div>
+    <div><label for="meta_description">Search engine description (optional, up to 170 characters)</label>
+      <textarea id="meta_description" name="meta_description" maxlength="170" style="min-height:70px" placeholder="{{ course.summary }}">{{ course.meta_description }}</textarea></div>
+    <div><label for="certificate_price">Certificate price ({{ config.CURRENCY }}; 0 = included with the course)</label>
+      <input id="certificate_price" name="certificate_price" inputmode="decimal" value="{{ '%g'|format(course.certificate_price_pence / 100) }}">
+      <div class="small muted">Students still have to complete the course first; they then pay to claim the certificate.</div></div>
+    {% if course.course_type == 'self_paced' %}
+      <label class="option"><input type="checkbox" name="in_subscription" value="1" {{ 'checked' if course.in_subscription }}> Included in All-Access</label>
+    {% else %}<input type="hidden" name="in_subscription" value="{{ '1' if course.in_subscription else '' }}">{% endif %}
+    <div><button class="btn">Save</button></div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <div class="actions m-0 between">
+    <h1 class="m-0">Bundles</h1>
+    <div class="actions m-0"><a class="btn btn-ghost" href="{{ url_for('subscriptions.admin_list') }}">All-Access subscriptions</a>
+      <a class="btn" href="{{ url_for('shop.admin_bundle_form') }}">+ New bundle</a></div>
+  </div>
+  <p class="muted">Sell several courses (self-paced, or a specific cohort of a live course) for one price.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Bundle</th><th>Courses</th><th>Price</th><th>Sold</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for b in rows %}
+      <tr><td><strong>{{ b.title }}</strong></td><td>{{ b.n_items }}</td><td>{{ b.price_pence|money }}</td><td>{{ b.sold }}</td>
+        <td><span class="pill {{ 'green' if b.is_published else 'grey' }}">{{ 'published' if b.is_published else 'draft' }}</span></td>
+        <td class="small"><a href="{{ url_for('shop.admin_bundle_form', bundle_id=b.id) }}">edit</a> · <a href="{{ url_for('shop.bundle', slug=b.slug) }}">view</a> ·
+          <form class="inline" method="post" action="{{ url_for('shop.admin_bundle_delete', bundle_id=b.id) }}" data-confirm="Delete this bundle?">{{ csrf() }}<button class="link-btn">delete</button></form></td></tr>
+    {% else %}<tr><td colspan="6" class="muted">No bundles yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

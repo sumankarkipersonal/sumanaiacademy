@@ -5,7 +5,8 @@
 <h1>{{ quiz.title }}</h1>
 {% if quiz.description %}<p class="muted">{{ quiz.description }}</p>{% endif %}
 <p class="small muted">{{ questions|length }} question{{ 's' if questions|length != 1 }} · pass mark {{ quiz.pass_percent }}% ·
-  {% if remaining is none %}unlimited attempts{% else %}{{ remaining }} attempt{{ 's' if remaining != 1 }} left{% endif %}</p>
+  {% if remaining is none %}unlimited attempts{% else %}{{ remaining }} attempt{{ 's' if remaining != 1 }} left{% endif %}
+  {% if timed %} · <strong>⏱ {{ quiz.time_limit_minutes }} minute time limit</strong>{% endif %}</p>
 
 {% if attempts %}
   <div class="card"><h3>Your attempts</h3>
@@ -19,13 +20,26 @@
   <p class="muted">You've used all your attempts for this quiz.</p>
 {% elif not questions %}
   <p class="muted">This quiz has no questions yet.</p>
+{% elif timed and not started and not staff_preview %}
+  <form class="card stack" method="post">{{ csrf() }}
+    <h3 class="m-0">Ready?</h3>
+    <p class="muted m-0">You'll have {{ quiz.time_limit_minutes }} minutes once you press Start. Your answers are
+      submitted automatically when the time runs out, so keep this tab open.</p>
+    <div><button class="btn" name="start" value="1">Start the quiz</button></div>
+  </form>
 {% else %}
-  <form class="form card" method="post">{{ csrf() }}
+  {% if timed and not staff_preview %}<div class="quiz-timer card" role="timer" aria-live="off" data-seconds-left="{{ seconds_left }}">
+    Time left: <strong data-timer-display>{{ '%d:%02d'|format(seconds_left // 60, seconds_left % 60) }}</strong></div>{% endif %}
+  <form class="form card" method="post"{% if timed and not staff_preview %} data-timed-quiz{% endif %}>{{ csrf() }}
     {% for q in questions %}
       <fieldset class="question" style="border-top:0;border-right:0;border-bottom:0">
-        <legend><strong>{{ loop.index }}. {{ q.prompt|md_inline }}</strong> <span class="small muted">({{ q.points }} pt{{ 's' if q.points != 1 }})</span></legend>
+        <legend><strong>{{ loop.index }}. {{ 'Fill in the blank' if q.kind == 'fill_blank' else q.prompt|md_inline }}</strong> <span class="small muted">({{ q.points }} pt{{ 's' if q.points != 1 }})</span></legend>
         {% if q.kind == 'short_answer' %}
           <input name="q{{ q.id }}" maxlength="500" autocomplete="off" aria-label="Your answer">
+        {% elif q.kind == 'fill_blank' %}
+          {% set parts = blank_parts(q.prompt) %}
+          <p class="fill-blank">{% if parts %}{{ parts[0]|md_inline }} <input name="q{{ q.id }}" maxlength="200" autocomplete="off" aria-label="Fill in the blank" class="blank"> {{ parts[1]|md_inline }}
+            {% else %}<input name="q{{ q.id }}" maxlength="200" autocomplete="off" aria-label="Your answer">{% endif %}</p>
         {% elif q.kind == 'true_false' %}
           <label class="option"><input type="radio" name="q{{ q.id }}" value="true" required> True</label>
           <label class="option"><input type="radio" name="q{{ q.id }}" value="false"> False</label>
@@ -36,7 +50,7 @@
         {% endif %}
       </fieldset>
     {% endfor %}
-    <div><button class="btn" type="submit">Submit answers</button></div>
+    <div>{% if staff_preview %}<span class="small muted">Staff preview: nothing is recorded</span>{% else %}<button class="btn" type="submit">Submit answers</button>{% endif %}</div>
   </form>
 {% endif %}
 {% endblock %}

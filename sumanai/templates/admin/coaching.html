@@ -1,0 +1,34 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <div class="actions m-0 between">
+    <h1 class="m-0">Coaching</h1>
+    <div class="actions m-0"><a class="btn btn-ghost" href="{{ url_for('coaching.index') }}">View page</a>
+      <a class="btn" href="{{ url_for('coaching.admin_offering') }}">+ New offering</a></div></div>
+
+  <section><h2>Offerings</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Offering</th><th>Length</th><th>Price</th><th>Seats</th><th>Open times</th><th></th></tr></thead>
+      <tbody>{% for o in offerings %}
+        <tr><td><strong>{{ o.title }}</strong>{% if not o.is_active %} <span class="pill grey">hidden</span>{% endif %}</td>
+          <td>{{ o.duration_minutes }} min</td><td>{{ o.price_pence|money }}</td><td>{{ o.capacity }}</td><td>{{ o.future_slots }}</td>
+          <td class="small"><a href="{{ url_for('coaching.admin_slots', offering_id=o.id) }}">availability</a> ·
+            <a href="{{ url_for('coaching.admin_offering', offering_id=o.id) }}">edit</a></td></tr>
+      {% else %}<tr><td colspan="6" class="muted">No offerings yet: create one (e.g. "1-on-1 coaching, 60 minutes").</td></tr>{% endfor %}</tbody>
+    </table></div></section>
+
+  <section><h2>Upcoming bookings</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>When</th><th>Session</th><th>Student</th><th>Paid</th><th>Zoom</th></tr></thead>
+      <tbody>{% for b in bookings %}
+        <tr class="{{ 'is-cancelled' if b.status == 'cancelled' }}"><td class="small">{{ b.starts_at|localtime }}</td>
+          <td>{{ b.title }}{% if b.notes %}<br><span class="small muted">“{{ b.notes|truncate(100) }}”</span>{% endif %}</td>
+          <td><a href="{{ url_for('students.detail', user_id=b.user_id) }}">{{ b.first_name }} {{ b.last_name }}</a><br><span class="small muted">{{ b.email }}</span></td>
+          <td class="small">{% if b.order_id %}{{ b.amount_pence|money }}{% if b.order_status != 'paid' %} <span class="pill amber">{{ b.order_status|replace('_', ' ') }}</span>{% endif %}{% else %}free{% endif %}
+            {% if b.status == 'cancelled' %} <span class="pill grey">cancelled</span>{% endif %}</td>
+          <td>{% if b.zoom_url %}<a class="btn btn-sm" href="{{ b.zoom_url }}" target="_blank" rel="noopener">Open</a>{% else %}<span class="pill amber">no link</span>{% endif %}</td></tr>
+      {% else %}<tr><td colspan="5" class="muted">No upcoming bookings.</td></tr>{% endfor %}</tbody>
+    </table></div></section>
+</div>
+{% endblock %}

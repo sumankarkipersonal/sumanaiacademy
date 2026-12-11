@@ -20,7 +20,7 @@
     <tr><td>{% if t.is_pinned %}<span class="pill">Pinned</span> {% endif %}{% if t.is_locked %}<span class="pill grey">Locked</span> {% endif %}
         <a href="{{ url_for('forum.thread', slug=course.slug, thread_id=t.id) }}"><strong>{{ t.title }}</strong></a>
         {% if t.lesson_title %}<br><span class="small muted">Lesson: {{ t.lesson_title }}</span>{% endif %}</td>
-      <td>{{ t.first_name }} {{ t.last_name[:1] }}.{% if t.role == 'admin' %} <span class="pill green">Instructor</span>{% endif %}</td>
+      <td>{{ t.first_name }} {{ t.last_name[:1] }}.{% if staff_label(t.role) %} <span class="pill green">{{ staff_label(t.role) }}</span>{% endif %}</td>
       <td>{{ t.replies }}</td>
       <td class="small">{{ t.last_post_at|localtime('%d %b, %H:%M') }}</td></tr>
   {% else %}
@@ -30,7 +30,7 @@
 </table></div>
 
 <form class="form card" method="post" action="{{ url_for('forum.new_thread', slug=course.slug) }}" id="new" novalidate>{{ csrf() }}
-  <h2 style="margin:0">Start a discussion</h2>
+  <h2 class="m-0">Start a discussion</h2>
   {{ field("title", "Title", form, errors, attrs='maxlength="200" placeholder="e.g. Why does df.groupby return a DataFrameGroupBy?"') }}
   <div><label for="lesson_id">Related lesson (optional)</label>
     <select id="lesson_id" name="lesson_id"><option value="">General</option>

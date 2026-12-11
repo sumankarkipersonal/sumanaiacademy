@@ -1,0 +1,29 @@
+{#- Course table shared by the dashboard and the Courses page. Row actions are shown per
+    permission, so nobody is offered a link that would only return "Access denied". -#}
+<div class="table-wrap card flush">
+  <table>
+    <thead><tr><th>Course</th><th>Type</th><th class="num">Students</th><th class="num">To grade</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+      {% for c in courses %}
+        <tr>
+          <td>{% if can('content') %}<a href="{{ url_for('admin.course_manage', course_id=c.id) }}"><strong>{{ c.title }}</strong></a>{% else %}<strong>{{ c.title }}</strong>{% endif %}
+            {% if c.course_type == 'cohort' %}<br><span class="small muted">{{ c.cohorts }} cohort{{ 's' if c.cohorts != 1 }}</span>{% endif %}</td>
+          <td class="small">{{ 'Self-paced' if c.course_type == 'self_paced' else 'Live cohort' }}</td>
+          <td class="num">{{ c.students }}</td>
+          <td class="num">{% if c.to_grade %}<span class="pill amber">{{ c.to_grade }}</span>{% else %}<span class="muted">0</span>{% endif %}</td>
+          <td>{% if c.is_published %}<span class="pill green">Published</span>{% else %}<span class="pill grey">Draft</span>{% endif %}</td>
+          <td class="row-actions">
+            {% if can('content') %}<a href="{{ url_for('admin.course_manage', course_id=c.id) }}">Manage</a>{% endif %}
+            {% if can('grading') %}<a href="{{ url_for('admin_lms.submissions', course_id=c.id) }}">Grade</a>{% endif %}
+            {% if can('students') %}<a href="{{ url_for('admin_lms.course_students', course_id=c.id) }}">Students</a>{% endif %}
+            <a href="{{ url_for('public.course_detail', slug=c.slug) }}" target="_blank" rel="noopener">View <span aria-hidden="true">↗</span></a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6"><div class="empty-state"><strong>No courses yet.</strong>
+          {% if can('content') %}<a class="btn btn-sm" href="{{ url_for('admin.course_form') }}">Create your first course</a>
+          {% elif g.user.role == 'ta' %}<span class="small muted">An admin hasn't assigned you to a course yet.</span>{% endif %}</div></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

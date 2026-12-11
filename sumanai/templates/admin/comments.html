@@ -3,7 +3,7 @@
 {% block admin %}
 <div class="stack">
   <h1>Comments</h1>
-  <p class="small muted">Comment policy is set under <a href="{{ url_for('admin_community.settings') }}">Settings</a>.</p>
+  {% if can('settings') %}<p class="small muted">Comment policy is set under <a href="{{ url_for('admin_community.settings') }}">Settings</a>.</p>{% endif %}
   <nav class="tabs" aria-label="Filter comments">
     {% for s, label in [('pending', 'Awaiting approval'), ('approved', 'Approved'), ('spam', 'Spam')] %}
       <a href="{{ url_for('admin_community.comments', status=s) }}" class="{{ 'active' if status == s }}">{{ label }} ({{ counts.get(s, 0) }})</a>

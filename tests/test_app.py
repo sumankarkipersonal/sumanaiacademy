@@ -13,7 +13,6 @@ from sumanai.timeutil import utcnow
 
 from .conftest import PASSWORD, make_user
 
-
 # --- Public pages ---------------------------------------------------------------
 
 def test_public_pages_render(client):
@@ -193,7 +192,8 @@ def test_stripe_webhook_fulfils_order(client, app, cohort_id):
         uid = make_user(app, "w@example.com")
         oid = db.execute("INSERT INTO orders (user_id, course_id, cohort_id, amount_pence, currency, gateway, created_at) VALUES (?, 1, ?, 24900, 'GBP', 'stripe', 'x')", (uid, cohort_id))
     payload = json.dumps({"type": "checkout.session.completed", "data": {"object": {
-        "id": "cs_test_1", "payment_status": "paid", "metadata": {"order_id": str(oid)}}}}).encode()
+        "id": "cs_test_1", "payment_status": "paid", "amount_total": 24900, "currency": "gbp",
+        "metadata": {"order_id": str(oid)}}}}).encode()
     t = int(time.time())
     sig = hmac.new(b"whsec_test", f"{t}.".encode() + payload, hashlib.sha256).hexdigest()
     r = client.c.post("/webhooks/stripe", data=payload, headers={"Stripe-Signature": f"t={t},v1={sig}"},

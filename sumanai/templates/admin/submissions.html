@@ -1,20 +1,30 @@
 {% extends "admin/_layout.html" %}
 {% block admin %}
 <div class="stack">
-  <p class="small"><a href="{{ url_for('admin.course_manage', course_id=course.id) }}#assessments">← {{ course.title }}</a></p>
+  <p class="small">{% if can('content') %}<a href="{{ url_for('admin.course_manage', course_id=course.id) }}#assessments">← {{ course.title }}</a>{% else %}<a href="{{ url_for('admin.courses') }}">← Courses</a>{% endif %}</p>
   <h1>Submissions</h1>
   <nav class="tabs">
     {% for key, label in [('pending', 'Pending grading'), ('late', 'Late'), ('graded', 'Graded'), ('all', 'All')] %}
-      <a class="{{ 'active' if status == key }}" href="{{ url_for('admin_lms.submissions', course_id=course.id, status=key) }}">{{ label }}</a>
+      <a class="{{ 'active' if status == key }}" href="{{ url_for('admin_lms.submissions', course_id=course.id, **dict(filter_args, status=key)) }}">{{ label }}</a>
     {% endfor %}
   </nav>
+  <form class="filters card" method="get">
+    <input type="hidden" name="status" value="{{ status }}">
+    <div><label for="f-assignment">Assignment</label><select id="f-assignment" name="assignment"><option value="">All</option>
+      {% for a in assignments %}<option value="{{ a.id }}" {{ 'selected' if chosen.assignment == a.id }}>{{ a.title }}</option>{% endfor %}</select></div>
+    {% if cohorts %}<div><label for="f-cohort">Cohort</label><select id="f-cohort" name="cohort"><option value="">All</option>
+      {% for c in cohorts %}<option value="{{ c.id }}" {{ 'selected' if chosen.cohort == c.id }}>{{ c.name }}</option>{% endfor %}</select></div>{% endif %}
+    <div><label for="f-student">Student</label><input id="f-student" name="student" value="{{ chosen.student }}" placeholder="Name or email"></div>
+    <div class="actions" style="margin:0; align-self:end"><button class="btn btn-sm">Filter</button>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('grading_tools.submissions_zip', course_id=course.id, **filter_args) }}">⬇ Download these as ZIP</a></div>
+  </form>
   <div class="table-wrap"><table>
     <thead><tr><th>Student</th><th>Assignment</th><th>Submitted</th><th>Grade</th><th></th></tr></thead>
     <tbody>{% for s in rows %}
       <tr><td>{{ s.first_name }} {{ s.last_name }}<br><span class="small muted">{{ s.email }}</span></td>
         <td>{{ s.assignment_title }}</td>
         <td>{{ s.submitted_at|localtime('%d %b %Y %H:%M') }}{% if s.is_late %} <span class="pill amber">late</span>{% endif %}</td>
-        <td>{{ (s.grade ~ '/' ~ s.max_points) if s.grade is not none else '—' }}</td>
+        <td>{{ (s.grade ~ '/' ~ s.max_points) if s.grade is not none else '—' }}{% if s.feedback_file %} <span title="Feedback file attached">📎</span>{% endif %}</td>
         <td><a class="btn btn-sm" href="{{ url_for('admin_lms.grade_submission', submission_id=s.id) }}">{{ 'Review' if s.grade is not none else 'Grade' }}</a></td></tr>
     {% else %}<tr><td colspan="5" class="muted">Nothing here.</td></tr>{% endfor %}</tbody>
   </table></div>

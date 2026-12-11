@@ -87,3 +87,31 @@ def get_zoom_client():
         return ZoomClient(cfg["ZOOM_ACCOUNT_ID"], cfg["ZOOM_CLIENT_ID"], cfg["ZOOM_CLIENT_SECRET"],
                           cfg.get("ZOOM_HOST_USER") or "me")
     return None
+
+
+# --- Phase 5: attendance import and host links ----------------------------------------------------
+
+def _past_participants(self, meeting_id: str) -> list[dict]:
+    """Everyone who joined a finished meeting: [{email, name, minutes}]. Needs the
+    report:read / meeting:read:past_meeting scope (Pro accounts and above)."""
+    out, token = [], ""
+    while True:
+        url = f"{API}/past_meetings/{urllib.parse.quote(meeting_id)}/participants?page_size=300"
+        if token:
+            url += f"&next_page_token={urllib.parse.quote(token)}"
+        data = self._request("GET", url, headers=self._auth())
+        for p in data.get("participants", []):
+            out.append({"email": (p.get("user_email") or "").lower(), "name": p.get("name", ""),
+                        "minutes": int(p.get("duration", 0)) // 60})
+        token = data.get("next_page_token") or ""
+        if not token:
+            return out
+
+
+def _start_url(self, meeting_id: str) -> str:
+    """The host's start link (short-lived, so fetched when the instructor clicks)."""
+    return self._request("GET", f"{API}/meetings/{urllib.parse.quote(meeting_id)}", headers=self._auth())["start_url"]
+
+
+ZoomClient.participants = _past_participants
+ZoomClient.start_url = _start_url

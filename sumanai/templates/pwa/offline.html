@@ -5,15 +5,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3a3dd8">
+  <meta name="theme-color" content="#1E3A8A">
   <title>Offline · {{ config.SITE_NAME }}</title>
-  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  {% if site.favicon %}<link rel="icon" href="{{ site.favicon }}">{% else %}<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">{% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
 </head>
 <body>
   <main>
     <div class="narrow stack" style="text-align:center; padding: 3rem 0">
-      <p class="logo" style="font-size:1.4rem">Suman<span>AI</span> Academy</p>
+      {% from "_macros.html" import brand_logo %}<p class="logo">{{ brand_logo(site.logo, config.SITE_NAME) }}</p>
       <p style="font-size: 3rem; margin: 0" aria-hidden="true">📡</p>
       <h1>You're offline</h1>
       <p class="muted">Check your connection, then try again. Your progress is saved on the server, so nothing is lost.</p>

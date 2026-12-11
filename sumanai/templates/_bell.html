@@ -1,0 +1,24 @@
+{# Notifications bell (public header and admin top bar). #}
+{% if g.user %}
+<details class="bell">
+  <summary aria-label="Notifications{% if unread_notifications %}, {{ unread_notifications }} unread{% endif %}">
+    <span aria-hidden="true">🔔</span>{% if unread_notifications %}<span class="badge">{{ unread_notifications if unread_notifications < 100 else '99+' }}</span>{% endif %}
+  </summary>
+  <div class="bell-menu card">
+    <div class="actions m-0 between">
+      <strong>Notifications</strong>
+      {% if unread_notifications %}
+      <form class="inline" method="post" action="{{ url_for('notifications.read_all') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+        <button class="link-btn small">Mark all read</button></form>{% endif %}
+    </div>
+    <ul class="note-list">
+      {% for n in recent_notifications %}
+        <li class="{{ 'unread' if not n.is_read }}"><a href="{{ url_for('notifications.open_one', notification_id=n.id) }}">
+          <span class="note-title">{{ n.title }}</span><span class="small muted">{{ n.created_at|localtime('%d %b, %H:%M') }}</span></a></li>
+      {% else %}<li class="small muted">You're all caught up.</li>{% endfor %}
+    </ul>
+    <a class="small" href="{{ url_for('notifications.index') }}">See all notifications →</a>
+  </div>
+</details>
+{% endif %}

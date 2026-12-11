@@ -1,0 +1,26 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack" style="width:min(760px,100%)">
+  <p class="small">{% if can('content') %}<a href="{{ url_for('admin.course_manage', course_id=a.course_id) }}#assessments">← {{ a.course_title }}</a>{% else %}<a href="{{ url_for('admin.courses') }}">← Courses</a>{% endif %}</p>
+  <h1>Rubric: {{ a.title }}</h1>
+  <p class="muted">Grade by criteria: the submission's grade becomes the total (capped at the assignment's {{ a.max_points }} points).
+    Students see the breakdown with their feedback.</p>
+  {% if criteria and total != a.max_points %}<div class="flash warning">The criteria add up to {{ total }} points but the assignment is out of {{ a.max_points }}.</div>{% endif %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Criterion</th><th>Points</th><th></th></tr></thead>
+    <tbody>{% for c in criteria %}
+      <tr><td><strong>{{ c.title }}</strong>{% if c.description %}<br><span class="small muted">{{ c.description }}</span>{% endif %}</td><td>{{ c.max_points }}</td>
+        <td><form class="inline" method="post" action="{{ url_for('grading_tools.rubric_delete', criterion_id=c.id) }}" data-confirm="Delete this criterion and its scores?">{{ csrf() }}<button class="link-btn small">delete</button></form></td></tr>
+    {% else %}<tr><td colspan="3" class="muted">No criteria yet: this assignment is graded with a single number.</td></tr>{% endfor %}
+    {% if criteria %}<tr><td><strong>Total</strong></td><td><strong>{{ total }}</strong></td><td></td></tr>{% endif %}</tbody>
+  </table></div>
+  <form class="form card" method="post">{{ csrf() }}
+    <h2 class="m-0">Add criterion</h2>
+    <div class="row"><div><label for="c-title">Name</label><input id="c-title" name="title" required maxlength="150" placeholder="Code quality"></div>
+      <div><label for="c-points">Points</label><input id="c-points" type="number" name="max_points" min="1" value="10" required></div></div>
+    <div><label for="c-desc">What earns full marks (optional)</label><input id="c-desc" name="description" maxlength="500"></div>
+    <div><button class="btn btn-sm">Add</button></div>
+  </form>
+</div>
+{% endblock %}

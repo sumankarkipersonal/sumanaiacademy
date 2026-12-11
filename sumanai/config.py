@@ -4,6 +4,7 @@ Values are read from environment variables (optionally via a .env file) so that
 secrets never live in source control. See .env.example for the full list.
 """
 import os
+from datetime import timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -14,10 +15,18 @@ def _bool(name: str, default: bool = False) -> bool:
 
 
 class Config:
+    # development | production. Production refuses weak secrets and insecure cookies at start-up.
+    APP_ENV = os.environ.get("APP_ENV", "development")
+    LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
+    # Number of reverse proxies (nginx, a load balancer) in front of the app. Needed so the
+    # client IP used for rate limiting and login records is the visitor's, not the proxy's.
+    TRUST_PROXY_HOPS = int(os.environ.get("TRUST_PROXY_HOPS", "0"))
+    RATE_LIMITS_ENABLED = _bool("RATE_LIMITS_ENABLED", True)
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-insecure-change-me")
     DATABASE = os.environ.get("DATABASE_PATH", str(BASE_DIR / "instance" / "sumanai.sqlite3"))
     UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER", str(BASE_DIR / "instance" / "uploads"))
-    MAX_CONTENT_LENGTH = int(os.environ.get("MAX_UPLOAD_MB", "50")) * 1024 * 1024
+    VIDEO_MAX_MB = int(os.environ.get("VIDEO_MAX_MB", "500"))    # self-hosted lesson videos & recordings
+    MAX_CONTENT_LENGTH = max(int(os.environ.get("MAX_UPLOAD_MB", "50")), VIDEO_MAX_MB) * 1024 * 1024
     ALLOWED_UPLOAD_EXTENSIONS = {"pdf", "zip", "py", "ipynb", "pptx", "docx", "csv", "txt", "md", "mp4"}
 
     SITE_NAME = "SumanAI Academy"
@@ -32,6 +41,10 @@ class Config:
     PAYMENT_GATEWAY = os.environ.get("PAYMENT_GATEWAY", "test")
     STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
     STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+    # PayPal (Orders v2). Enable with PAYMENT_GATEWAY=paypal or e.g. "stripe,paypal".
+    PAYPAL_CLIENT_ID = os.environ.get("PAYPAL_CLIENT_ID", "")
+    PAYPAL_CLIENT_SECRET = os.environ.get("PAYPAL_CLIENT_SECRET", "")
+    PAYPAL_MODE = os.environ.get("PAYPAL_MODE", "sandbox")  # sandbox | live
 
     # Zoom Server-to-Server OAuth (optional; without it, paste links by hand).
     ZOOM_ACCOUNT_ID = os.environ.get("ZOOM_ACCOUNT_ID", "")
@@ -72,6 +85,7 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = _bool("SESSION_COOKIE_SECURE", False)
+    PERMANENT_SESSION_LIFETIME = timedelta(days=int(os.environ.get("SESSION_DAYS", "14")))
     TESTING = False
 
 

@@ -1,0 +1,48 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block admin %}
+<div class="stack" style="width:min(820px,100%)">
+  <h1>Site settings</h1>
+  <p class="muted">Branding and regional settings. API keys and passwords stay in the server's <code>.env</code> file:
+    see <a href="{{ url_for('site.admin_integrations') }}">Integrations</a> for what's connected.
+    Also: <a href="{{ url_for('site.admin_pages') }}">Pages &amp; legal</a> · <a href="{{ url_for('site.admin_email_templates') }}">Email templates</a>
+    · <a href="{{ url_for('admin_community.settings') }}">Community &amp; moderation</a></p>
+  <form class="form card" method="post" enctype="multipart/form-data" novalidate>{{ csrf() }}
+    <h2 class="m-0">Branding</h2>
+    <div class="row">{{ field("site_name", "Site name", form, errors) }}{{ field("tagline", "Tagline", form, errors, required=false) }}</div>
+    <div class="row">{{ field("instructor_name", "Instructor name", form, errors) }}{{ field("support_email", "Support email", form, errors, type="email") }}</div>
+    <p class="small m-0">Logo and browser icon: <a href="{{ url_for('site.admin_branding') }}">Logo &amp; branding</a>.</p>
+    <div class="row">
+      <div><label for="instructor_photo">Instructor photo (About page &amp; homepage)</label><input id="instructor_photo" type="file" name="instructor_photo" accept="image/*">
+        {% if errors.instructor_photo %}<div class="field-error">{{ errors.instructor_photo }}</div>{% endif %}
+        {% if form.instructor_photo %}<p class="small"><img src="{{ media_url(form.instructor_photo) }}" alt="Current photo" style="max-height:60px;border-radius:8px"> <label class="option"><input type="checkbox" name="remove_instructor_photo" value="1"> Remove</label></p>{% endif %}</div>
+    </div>
+
+    <h2 style="margin:1rem 0 0">Region &amp; money</h2>
+    <div class="row">
+      <div><label for="currency">Currency</label><select id="currency" name="currency">
+        {% for c in currencies %}<option {{ 'selected' if form.currency == c }}>{{ c }}</option>{% endfor %}</select>
+        <div class="small muted">Change before taking payments: existing prices aren't converted.</div></div>
+      <div><label for="default_timezone">Default time zone</label><select id="default_timezone" name="default_timezone">
+        {% for tz in ([form.default_timezone] + timezones)|unique %}<option {{ 'selected' if form.default_timezone == tz }}>{{ tz }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="row">
+      {{ field("sub_price_monthly", "All-Access monthly price (0 = off)", form, errors, attrs='inputmode="decimal"') }}
+      {{ field("sub_price_annual", "All-Access annual price (0 = off)", form, errors, attrs='inputmode="decimal"') }}
+    </div>
+    <p class="small muted m-0">Subscriptions renew automatically through Stripe. Each self-paced course can opt out under "Thumbnail, SEO &amp; certificate".</p>
+
+    <h2 style="margin:1rem 0 0">About page</h2>
+    {{ field("about_video_url", "Intro video (YouTube/Vimeo link)", form, errors, type="url", required=false) }}
+    {{ field("research_links", "Research & publications (one per line: Title | https://link)", form, errors, type="textarea", required=false) }}
+
+    <h2 style="margin:1rem 0 0">Social links</h2>
+    <div class="row">{% for key, label, env in social %}{{ field(key, label, form, errors, type="url", required=false) }}{% if loop.index is even and not loop.last %}</div><div class="row">{% endif %}{% endfor %}</div>
+
+    <h2 style="margin:1rem 0 0">Analytics</h2>
+    {{ field("ga_measurement_id", "Google Analytics 4 measurement ID (optional)", form, errors, required=false, attrs='placeholder="G-XXXXXXXXXX"') }}
+    <p class="small muted m-0">Only loaded for visitors who accept the cookie banner. The built-in Analytics page works without it.</p>
+    <div><button class="btn">Save settings</button></div>
+  </form>
+</div>
+{% endblock %}

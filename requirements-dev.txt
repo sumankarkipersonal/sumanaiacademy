@@ -1,3 +1,6 @@
 -r requirements.txt
 pytest>=8.0
-playwright>=1.45   # optional: phone-width screenshots / UX checks (then: python -m playwright install chromium)
+ruff>=0.6            # lint + formatting checks (config in pyproject.toml)
+bandit>=1.7          # static security analysis
+pip-audit>=2.7       # known-vulnerability scan of dependencies
+playwright>=1.45     # optional: browser checks (then: python -m playwright install chromium)

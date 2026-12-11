@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import availability_pill %}
+{% from "_macros.html" import course_thumb, availability_pill %}
 {% block content %}
 <section class="hero">
   <div class="container">
@@ -19,7 +19,8 @@
     {% if cohorts or self_paced %}
       <div class="grid">
         {% for cohort, av in cohorts %}
-          <article class="card stack">
+          <article class="card stack course-card">
+            {{ course_thumb(cohort.course_thumbnail, cohort.course_title, url_for('public.course_detail', slug=cohort.slug)) }}
             <div><span class="pill">Scheduled Cohort Course</span> {{ availability_pill(av) }}</div>
             <h3>{{ cohort.course_title }}</h3>
             <p class="muted">{{ cohort.course_summary }}</p>
@@ -30,7 +31,8 @@
           </article>
         {% endfor %}
         {% for course in self_paced %}
-          <article class="card stack">
+          <article class="card stack course-card">
+            {{ course_thumb(course.thumbnail, course.title, url_for('public.course_detail', slug=course.slug)) }}
             <div><span class="pill">Self-Paced</span> <span class="pill grey">{{ course.skill_level }}</span></div>
             <h3>{{ course.title }}</h3>
             <p class="muted">{{ course.summary }}</p>
@@ -46,13 +48,30 @@
   </div>
 </section>
 
-{% if content.TESTIMONIALS %}
+{% if events %}
+<section class="section">
+  <div class="container">
+    <div class="actions" style="margin:0; justify-content:space-between; align-items:baseline"><h2>Upcoming events</h2>
+      <a href="{{ url_for('events.index') }}">All events →</a></div>
+    <div class="grid">
+      {% for e in events %}
+        <article class="card stack"><span class="pill {{ 'green' if not e.price_pence }}">{{ 'Free' if not e.price_pence else e.price_pence|money }}</span>
+          <h3 class="m-0"><a href="{{ url_for('events.detail', slug=e.slug) }}">{{ e.title }}</a></h3>
+          <p class="small m-0">{{ e.starts_at|localtime }}</p>
+          {% if e.summary %}<p class="small muted m-0">{{ e.summary }}</p>{% endif %}</article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if testimonials %}
 <section class="section">
   <div class="container">
     <h2>What students say</h2>
     <div class="grid">
-      {% for t in content.TESTIMONIALS %}
-        <blockquote class="card"><p>“{{ t.quote }}”</p><footer class="muted small">— {{ t.name }}{% if t.course %}, {{ t.course }}{% endif %}</footer></blockquote>
+      {% for t in testimonials %}
+        <blockquote class="card"><p>“{{ t.quote }}”</p><footer class="muted small">— {{ t.name }}{% if t.role %}, {{ t.role }}{% elif t.course %}, {{ t.course }}{% endif %}</footer></blockquote>
       {% endfor %}
     </div>
   </div>

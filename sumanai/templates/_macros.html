@@ -48,3 +48,57 @@
   {% elif av.state == 'started' %}<span class="pill grey">In progress</span>
   {% else %}<span class="pill amber">Enrollment closed</span>{% endif %}
 {% endmacro %}
+
+{# Image upload for a Markdown editor. A separate form (forms can't nest): with JavaScript the image is
+   uploaded in the background and ![alt](url) is inserted at the cursor; without it, the page reloads
+   and shows the Markdown to paste. #}
+{% macro image_upload(action, target) %}
+<form class="image-upload card" method="post" enctype="multipart/form-data" action="{{ action }}" data-image-upload="{{ target }}">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <label for="img-{{ target }}" class="small"><strong>Add an image</strong> (PNG, JPG, WebP or GIF, up to 3 MB): it's inserted where your cursor is.</label>
+  <div class="actions" style="margin:0; align-items:center">
+    <input id="img-{{ target }}" type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" required>
+    <button class="btn btn-ghost btn-sm">Upload image</button>
+    <span class="small muted" data-upload-status role="status"></span>
+  </div>
+</form>
+{% endmacro %}
+
+{# Course thumbnail, or a branded placeholder with the course initials when none is uploaded. #}
+{% macro course_thumb(thumbnail, title, href=None) %}
+{% if href %}<a href="{{ href }}" class="thumb-link" tabindex="-1" aria-hidden="true">{% endif %}
+{% if thumbnail %}<img class="card-thumb" src="{{ url_for('site.media', name=thumbnail) }}" alt="" loading="lazy" width="1200" height="630">
+{% else %}{% set words = title.replace('(', '').split() %}
+  <div class="card-thumb placeholder" aria-hidden="true"><span>{{ (words[0][:1] ~ (words[1][:1] if words|length > 1 else ''))|upper }}</span></div>{% endif %}
+{% if href %}</a>{% endif %}
+{% endmacro %}
+
+{#- One avatar component for every place a person is shown. The initials are always rendered
+    underneath, so a missing photo, a deleted file or a blocked image falls back to them
+    (app.js removes an image that fails to load). size: sm 28px · md 36px · lg 72px. -#}
+{% macro avatar(user, size="md", label=None) -%}
+<span class="av av-{{ size }}"{% if label %} role="img" aria-label="{{ label }}"{% else %} aria-hidden="true"{% endif %}>
+  <span class="av-initials">{{ (user.first_name or '?')[:1] }}{{ (user.last_name or '')[:1] }}</span>
+  {%- if user.avatar %}<img src="{{ url_for('site.media', name=user.avatar) }}" alt="" decoding="async" data-avatar>{% endif -%}
+</span>
+{%- endmacro %}
+
+{#- The built-in brand mark, drawn to the Logo Design Plan: 100×100 viewBox, Deep Blue ring
+    (r40, 6px), Vibrant Teal links (4px), Bright Orange nodes (r10), Soft Purple centre (r5).
+    Used whenever no logo has been uploaded in Admin → Logo & branding. -#}
+{% macro brand_mark() -%}
+<svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+  <circle cx="50" cy="50" r="40" fill="none" stroke="#1E3A8A" stroke-width="6"/>
+  <path d="M30 30 50 70M70 30 50 70" fill="none" stroke="#14B8A6" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="30" cy="30" r="10" fill="#F97316"/><circle cx="70" cy="30" r="10" fill="#F97316"/><circle cx="50" cy="70" r="10" fill="#F97316"/>
+  <circle cx="50" cy="50" r="5" fill="#8B5CF6"/>
+</svg>
+{%- endmacro %}
+
+{#- The site logo: the uploaded image when there is one, otherwise the built-in lockup
+    (mark + "SumanAI" / "Academy"). `logo` is site.logo; `name` is the accessible name. -#}
+{% macro brand_logo(logo, name) -%}
+{%- if logo -%}<img src="{{ logo }}" alt="{{ name }}" class="logo-img">
+{%- else -%}<span class="brand-lockup">{{ brand_mark() }}<span class="brand-words"><span class="brand-name">SumanAI</span><span class="brand-sub">Academy</span></span></span>
+{%- endif -%}
+{%- endmacro %}

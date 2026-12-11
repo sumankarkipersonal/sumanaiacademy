@@ -1,21 +1,25 @@
-{% extends "base.html" %}
+{% extends "student/_layout.html" %}
+{% from "_macros.html" import course_thumb %}
 {% block title %}My Courses · {{ config.SITE_NAME }}{% endblock %}
-{% block content %}
-<div class="container stack">
-  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
-    <h1 style="margin:0">My Courses</h1>
-    <div class="actions" style="margin:0">
-      <a class="btn btn-ghost btn-sm" href="{{ url_for('gamification.index') }}">🏆 {{ level.name }} · {{ xp }} XP{% if streak %} · 🔥 {{ streak }}{% endif %}</a>
-      <a class="btn btn-ghost btn-sm" href="{{ url_for('analytics.my_progress') }}">📈 My progress</a>
-      <a class="btn btn-ghost btn-sm" href="{{ url_for('myblog.index') }}">✍️ My blog posts</a>
+{% block account %}
+  <div class="page-head">
+    <div>
+      <h1>My courses</h1>
+      <p class="muted">Welcome back, {{ g.user.first_name }}.</p>
     </div>
+    <a class="level-chip" href="{{ url_for('gamification.index') }}"><strong>{{ level.name }}</strong> · {{ xp }} XP{% if streak %} · {{ streak }}-day streak{% endif %}</a>
   </div>
+  {% for b in bookings %}
+    <div class="flash info m-0">Coaching session: <strong>{{ b.title }}</strong> on {{ b.starts_at|localtime }}
+      · <a href="{{ url_for('coaching.my_bookings') }}">details</a></div>
+  {% endfor %}
   {% if courses %}
     <div class="grid">
       {% for item in courses %}
         {% set r = item.row %}
         {% set done, total, pct = item.progress %}
-        <article class="card stack">
+        <article class="card stack course-card">
+          {{ course_thumb(r.thumbnail, r.course_title, url_for('learn.overview', slug=r.slug)) }}
           <span class="pill">{{ 'Scheduled Cohort Course' if r.cohort_id else 'Self-Paced' }}</span>
           <h3>{{ r.course_title }}</h3>
           {% if r.cohort_id %}
@@ -28,7 +32,7 @@
             <div><div class="progress" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100"><span style="width: {{ pct }}%"></span></div>
               <p class="small muted">{{ pct }}% complete · {{ done }} of {{ total }} lessons</p></div>
           {% endif %}
-          <div class="actions" style="margin:0">
+          <div class="actions m-0">
             <a class="btn" href="{{ url_for('learn.overview', slug=r.slug) }}">{{ 'Continue learning' if done else 'Start learning' }}</a>
             {% if r.cohort_id %}<a class="btn btn-outline" href="{{ url_for('student.course', cohort_id=r.cohort_id) }}">Live sessions</a>{% endif %}
           </div>
@@ -39,5 +43,4 @@
     <div class="card"><p>You're not enrolled in any courses yet.</p>
       <a class="btn" href="{{ url_for('public.courses') }}">Browse courses</a></div>
   {% endif %}
-</div>
 {% endblock %}

@@ -1,0 +1,20 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <p class="small"><a href="{{ url_for('site.admin_email_templates') }}">← Email templates</a></p>
+  <h1>{{ label }}</h1>
+  <div class="grid-2 even">
+    <form class="form card" method="post">{{ csrf() }}
+      <div><label for="subject">Subject</label><input id="subject" name="subject" value="{{ subject }}" required maxlength="200"></div>
+      <div><label for="body">Body (plain text)</label><textarea id="body" name="body" required style="min-height:300px">{{ body }}</textarea></div>
+      <p class="small muted m-0">Placeholders: {% for p in placeholders %}<code>{{ '{' ~ p ~ '}' }}</code>{{ ', ' if not loop.last }}{% endfor %}.
+        Unknown placeholders are left as they are. Unsubscribe links are added to marketing emails automatically.</p>
+      <div class="actions m-0"><button class="btn">Save template</button>
+        {% if custom %}<button class="btn btn-ghost" name="action" value="reset" data-confirm="Go back to the default wording?">Reset to default</button>{% endif %}</div>
+    </form>
+    <div class="card"><p class="small muted mt-0">Preview with sample values (as last saved)</p>
+      <p><strong>{{ preview_subject }}</strong></p><pre class="email-preview">{{ preview_body }}</pre></div>
+  </div>
+</div>
+{% endblock %}

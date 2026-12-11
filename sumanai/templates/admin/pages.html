@@ -1,0 +1,18 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <div class="actions m-0 between">
+    <h1 class="m-0">Pages</h1><a class="btn" href="{{ url_for('site.admin_page') }}">+ New page</a></div>
+  <div class="flash warning">The privacy policy, terms and cookie policy start from a generic template. Have them reviewed for your business and country before launch.</div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Page</th><th>Address</th><th>Last edited</th><th></th></tr></thead>
+    <tbody>{% for p in pages %}
+      <tr><td><a href="{{ url_for('site.admin_page', slug=p.slug) }}"><strong>{{ p.title }}</strong></a>{% if p.legal %} <span class="pill grey">legal</span>{% endif %}</td>
+        <td class="small"><a href="{{ url_for('site.page', slug=p.slug) }}">/{{ p.slug if p.legal else 'p/' ~ p.slug }}</a></td>
+        <td class="small">{{ p.updated_at|localtime('%d %b %Y') if p.updated_at else ('default text' if p.legal else '') }}</td>
+        <td class="small">{% if p.updated_at %}<form class="inline" method="post" action="{{ url_for('site.admin_page_delete', slug=p.slug) }}" data-confirm="{{ 'Reset this page to the default text?' if p.legal else 'Delete this page?' }}">{{ csrf() }}<button class="link-btn">{{ 'reset' if p.legal else 'delete' }}</button></form>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

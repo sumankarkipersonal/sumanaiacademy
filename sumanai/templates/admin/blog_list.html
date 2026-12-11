@@ -2,8 +2,8 @@
 {% from "_macros.html" import csrf %}
 {% block admin %}
 <div class="stack">
-  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
-    <h1 style="margin:0">Blog posts</h1>
+  <div class="actions m-0 between">
+    <h1 class="m-0">Blog posts</h1>
     <a class="btn" href="{{ url_for('admin_lms.blog_form') }}">+ New post</a>
   </div>
   <nav class="tabs" aria-label="Filter posts">

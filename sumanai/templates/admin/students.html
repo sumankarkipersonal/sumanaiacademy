@@ -1,0 +1,34 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import avatar %}
+{% block admin %}
+<div class="stack">
+  <h1>Students &amp; staff</h1>
+  <form class="filters card" method="get">
+    <div><label for="q">Search</label><input id="q" name="q" value="{{ q }}" placeholder="Name or email"></div>
+    <div><label for="role">Role</label><select id="role" name="role"><option value="">Everyone</option>
+      <option value="staff" {{ 'selected' if role == 'staff' }}>All staff</option>
+      {% for k, label in role_labels.items() %}<option value="{{ k }}" {{ 'selected' if role == k }}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label for="course">Course</label><select id="course" name="course"><option value="">Any course</option>
+      {% for c in courses %}<option value="{{ c.id }}" {{ 'selected' if course_id == c.id }}>{{ c.title }}</option>{% endfor %}</select></div>
+    <div><label for="status">Activity</label><select id="status" name="status"><option value="">Any</option>
+      <option value="active30" {{ 'selected' if status == 'active30' }}>Logged in within 30 days</option>
+      <option value="no_courses" {{ 'selected' if status == 'no_courses' }}>Not enrolled in anything</option></select></div>
+    <div style="align-self:end"><button class="btn btn-sm">Filter</button></div>
+  </form>
+  <p class="small muted">{{ total }} result{{ 's' if total != 1 }}</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Role</th><th>Courses</th>{% if can('orders_view') %}<th>Spent</th>{% endif %}<th>Joined</th><th>Last login</th></tr></thead>
+    <tbody>{% for u in rows %}
+      <tr><td><div class="person">{{ avatar(u) }}<div><a href="{{ url_for('students.detail', user_id=u.id) }}"><strong>{{ u.first_name }} {{ u.last_name }}</strong></a><br><span class="small muted">{{ u.email }}</span></div></div></td>
+        <td>{% if u.role != 'student' %}<span class="pill">{{ role_labels[u.role] }}</span>{% else %}<span class="small muted">Student</span>{% endif %}</td>
+        <td>{{ u.n_courses }}</td>{% if can('orders_view') %}<td>{{ u.spent|cash }}</td>{% endif %}
+        <td class="small">{{ u.created_at|localtime('%d %b %Y') }}</td>
+        <td class="small">{{ u.last_login_at|localtime('%d %b %Y') if u.last_login_at else '—' }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">Nobody matches.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="actions">
+    {% if page > 1 %}<a class="btn btn-ghost btn-sm" href="{{ url_for('students.index', q=q, role=role, course=course_id, status=status, page=page - 1) }}">← Previous</a>{% endif %}
+    {% if has_more %}<a class="btn btn-ghost btn-sm" href="{{ url_for('students.index', q=q, role=role, course=course_id, status=status, page=page + 1) }}">Next →</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

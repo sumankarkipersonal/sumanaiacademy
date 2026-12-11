@@ -1,9 +1,6 @@
 import io
-import json
 import sqlite3
 from datetime import date, timedelta
-
-import pytest
 
 from sumanai import create_app, db
 from sumanai.config import TestConfig
@@ -45,7 +42,7 @@ def test_phase1_database_upgrades_in_place(tmp_path):
     conn.close()
     app = create_app(TestConfig, DATABASE=str(path))
     with app.app_context():
-        assert db.init_db() == ["0002_phase2", "0003_phase3", "0004_phase4"]
+        assert db.init_db() == ["0002_phase2", "0003_phase3", "0004_phase4", "0005_phase5", "0006_phase6", "0007_hardening", "0008_account_erasure"]
         assert db.init_db() == []  # idempotent
         e = db.query("SELECT * FROM enrollments", one=True)
         o = db.query("SELECT * FROM orders", one=True)

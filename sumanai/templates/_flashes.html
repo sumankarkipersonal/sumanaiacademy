@@ -1,0 +1,7 @@
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <ul class="flashes" role="status" aria-live="polite">
+      {% for category, message in messages %}<li class="flash {{ category }}"{% if category == 'error' %} role="alert"{% endif %}>{{ message }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+{% endwith %}

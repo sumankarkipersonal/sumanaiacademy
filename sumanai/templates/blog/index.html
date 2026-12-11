@@ -12,9 +12,9 @@
 {% endmacro %}
 {% block content %}
 <div class="container stack">
-  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
-    <h1 style="margin:0">Blog</h1>
-    {% if g.user and g.user.role != 'admin' %}<a class="btn btn-outline btn-sm" href="{{ url_for('myblog.index') }}">Write a post</a>{% endif %}
+  <div class="actions m-0 between">
+    <h1 class="m-0">Blog</h1>
+    {% if g.user and not is_staff(g.user) %}<a class="btn btn-outline btn-sm" href="{{ url_for('myblog.index') }}">Write a post</a>{% endif %}
   </div>
   <p class="muted">Tutorials, learning paths and notes on AI, Python and Web Development, from Suman and from students.</p>
   <nav class="tabs" aria-label="Authors">

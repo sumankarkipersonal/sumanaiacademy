@@ -1,0 +1,45 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <p class="small"><a href="{{ url_for('admin.cohort_manage', cohort_id=s.cohort_id) }}#sessions">← {{ s.cohort_name }}</a></p>
+  <h1>{{ s.title }}</h1>
+  <p class="muted">{{ s.starts_at|localtime }} · {{ summary.present }} present, {{ summary.late }} late, {{ summary.absent }} absent</p>
+
+  <section id="attendance">
+    <div class="actions m-0 between">
+      <h2 class="m-0">Attendance</h2>
+      <form class="inline" method="post" action="{{ url_for('live_tools.import_zoom', session_id=s.id) }}">{{ csrf() }}
+        <button class="btn btn-outline btn-sm" {{ '' if zoom_ready else 'disabled title="Only for meetings created through the Zoom integration"' }}>Import from Zoom report</button></form>
+    </div>
+    <form method="post">{{ csrf() }}
+      <div class="table-wrap"><table>
+        <thead><tr><th>Student</th><th>Present</th><th>Late</th><th>Absent</th><th>Minutes</th></tr></thead>
+        <tbody>{% for st in students %}
+          <tr><td>{{ st.first_name }} {{ st.last_name }}<br><span class="small muted">{{ st.email }}</span></td>
+            {% for v in ('present', 'late', 'absent') %}
+              <td><input type="radio" name="status_{{ st.id }}" value="{{ v }}" {{ 'checked' if st.status == v }} aria-label="{{ st.first_name }} {{ v }}"></td>
+            {% endfor %}
+            <td class="small">{{ st.minutes or '' }}{% if st.source == 'zoom' %} <span class="pill grey">zoom</span>{% endif %}</td></tr>
+        {% else %}<tr><td colspan="5" class="muted">No enrolled students.</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% if students %}<p><button class="btn btn-sm">Save attendance</button></p>{% endif %}
+    </form>
+  </section>
+
+  <section id="recording" class="card stack">
+    <h2 class="m-0">Recording</h2>
+    {% if s.recording_url %}<p class="small m-0">Link: <a href="{{ s.recording_url }}" rel="noopener" target="_blank">{{ s.recording_url }}</a> (edit it on the cohort page)</p>{% endif %}
+    {% if s.recording_file %}<p class="small m-0">Uploaded file: <a href="{{ url_for('live_tools.recording', session_id=s.id) }}">watch</a></p>{% endif %}
+    <p class="m-0">Students {{ 'can' if s.recording_published else 'cannot' }} see it.
+      <form class="inline" method="post" action="{{ url_for('live_tools.recording_upload', session_id=s.id) }}">{{ csrf() }}<input type="hidden" name="action" value="toggle">
+        <button class="btn btn-ghost btn-sm">{{ 'Hide from students' if s.recording_published else 'Publish to students' }}</button></form></p>
+    <form class="form" method="post" enctype="multipart/form-data" action="{{ url_for('live_tools.recording_upload', session_id=s.id) }}">{{ csrf() }}
+      <input type="hidden" name="action" value="upload">
+      <div><label for="recording">Upload a recording (MP4/WebM)</label><input id="recording" type="file" name="recording" accept="video/mp4,video/webm" required></div>
+      <div><button class="btn btn-sm">{{ 'Replace recording' if s.recording_file else 'Upload' }}</button></div></form>
+    {% if s.recording_file %}<form method="post" action="{{ url_for('live_tools.recording_upload', session_id=s.id) }}" data-confirm="Delete the uploaded recording?">{{ csrf() }}
+      <input type="hidden" name="action" value="remove"><button class="link-btn small">Delete uploaded file</button></form>{% endif %}
+  </section>
+</div>
+{% endblock %}

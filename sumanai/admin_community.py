@@ -6,7 +6,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 
 from .admin import _get_or_404, _int, _pounds_to_pence
 from .blog import _notify_comment
-from .db import execute, query
+from .db import execute, query, sql_int
 from .gamification import award_badges
 from .notifications import audience_user_ids, notify
 from .security import admin_required
@@ -125,13 +125,15 @@ def notices(notice_id=None):
         if starts and ends and ends <= starts:
             errors["ends_at"] = "The end must be after the start."
         if not errors:
-            values = (message, link_url, f.get("link_text", "").strip()[:40], style, starts, ends, 1 if f.get("is_active") else 0)
+            display = "modal" if f.get("display") == "modal" else "banner"
+            values = (message, link_url, f.get("link_text", "").strip()[:40], style, starts, ends, 1 if f.get("is_active") else 0,
+                      display)
             if notice:
-                execute("UPDATE site_notices SET message=?, link_url=?, link_text=?, style=?, starts_at=?, ends_at=?, is_active=? "
-                        "WHERE id = ?", (*values, notice_id))
+                execute("UPDATE site_notices SET message=?, link_url=?, link_text=?, style=?, starts_at=?, ends_at=?, is_active=?, "
+                        "display=? WHERE id = ?", (*values, notice_id))
             else:
-                execute("INSERT INTO site_notices (message, link_url, link_text, style, starts_at, ends_at, is_active, created_at) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (*values, utcnow_iso()))
+                execute("INSERT INTO site_notices (message, link_url, link_text, style, starts_at, ends_at, is_active, display, "
+                        "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (*values, utcnow_iso()))
             flash("Notice saved.", "success")
             return redirect(url_for("admin_community.notices"))
         form = f
@@ -167,7 +169,7 @@ def announcements():
     if request.method == "POST":
         title, body = form.get("title", "").strip(), form.get("body", "").strip()
         audience = form.get("audience", "all")
-        target = {"course": form.get("course_id", type=int), "cohort": form.get("cohort_id", type=int),
+        target = {"course": form.get("course_id", type=sql_int), "cohort": form.get("cohort_id", type=sql_int),
                   "user": form.get("email", "").strip().lower(), "all": None}.get(audience)
         link = form.get("link", "").strip()
         if not title or len(title) > 200:
@@ -237,9 +239,10 @@ def coupon_form(coupon_id=None):
             errors["code"] = "3–32 letters, numbers, - or _."
         elif query("SELECT 1 FROM coupons WHERE code = ? AND id != ?", (code, coupon_id or 0), one=True):
             errors["code"] = "That code already exists."
-        course_id = f.get("course_id", type=int) or None
+        course_id = f.get("course_id", type=sql_int) or None
         if course_id and not any(c["id"] == course_id for c in courses):
-            course_id = None
+            # Never fall back to "all courses": that would silently widen the discount.
+            errors["course_id"] = "That course no longer exists. Choose one from the list."
         min_amount = _pounds_to_pence(f.get("min_amount") or "0")
         if min_amount is None:
             errors["min_amount"] = "Enter an amount like 50."

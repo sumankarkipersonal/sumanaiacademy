@@ -1,0 +1,43 @@
+{% extends "admin/_layout.html" %}
+{% block title %}Audit log · Admin{% endblock %}
+{% block admin %}
+<div class="page-head">
+  <div>
+    <h1>Audit log</h1>
+    <p class="muted">Every change made in the admin area: who made it, what they did and to which record. Entries can't be edited or deleted here.</p>
+  </div>
+</div>
+
+<form class="filters card" method="get">
+  <div><label for="user_id">Staff member</label>
+    <select id="user_id" name="user_id"><option value="">Everyone</option>
+      {% for s in staff %}<option value="{{ s.id }}" {{ 'selected' if user_id == s.id }}>{{ s.first_name }} {{ s.last_name }} ({{ staff_label(s.role) or s.role }})</option>{% endfor %}
+    </select></div>
+  <div><label for="action">Action contains</label><input id="action" name="action" value="{{ action }}" placeholder="e.g. refund, change_role"></div>
+  <div class="filters-submit"><button class="btn btn-sm">Filter</button></div>
+</form>
+
+<p class="small muted">{{ total }} entr{{ 'y' if total == 1 else 'ies' }}</p>
+<div class="table-wrap card flush">
+  <table>
+    <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Record</th><th>Network</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="small nowrap">{{ r.created_at|localtime('%d %b %Y, %H:%M') }}</td>
+        <td>{% if r.email %}{{ r.first_name }} {{ r.last_name }}<br><span class="small muted">{{ staff_label(r.role) or r.role }}</span>{% else %}<span class="muted">Deleted user</span>{% endif %}</td>
+        <td><code class="small">{{ r.action }}</code><br><span class="small muted">{{ r.method }} {{ r.path }}</span></td>
+        <td class="small">{{ r.target or '—' }}</td>
+        <td class="small muted">{{ r.ip_prefix or '—' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5"><div class="empty-state"><strong>No changes recorded yet.</strong><span class="muted small">Changes made in the admin area will appear here.</span></div></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="actions">
+  {% if page > 1 %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.audit_log', user_id=user_id, action=action, page=page - 1) }}">← Newer</a>{% endif %}
+  {% if has_more %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.audit_log', user_id=user_id, action=action, page=page + 1) }}">Older →</a>{% endif %}
+</div>
+{% endblock %}

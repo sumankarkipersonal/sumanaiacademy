@@ -57,7 +57,7 @@ def test_phase2_database_upgrades_in_place(tmp_path):
     conn.close()
     app = create_app(TestConfig, DATABASE=str(path))
     with app.app_context():
-        assert db.init_db() == ["0003_phase3", "0004_phase4"]
+        assert db.init_db() == ["0003_phase3", "0004_phase4", "0005_phase5", "0006_phase6", "0007_hardening", "0008_account_erasure"]
         post = db.query("SELECT * FROM blog_posts WHERE id = 7", one=True)
         assert (post["slug"], post["status"], post["is_featured"]) == ("hello", "published", 0)
         db.execute("UPDATE blog_posts SET status = 'pending' WHERE id = 7")  # new status allowed
@@ -384,6 +384,7 @@ def test_certificate_earned_by_completion(client, app):
     client.post("/account/logout")
     public = client.get(f"/certificates/{cert['code']}").get_data(as_text=True)  # public verification
     assert "Test User" in public and "Python Essentials" in public and cert["code"] in public
+    assert '<p class="certificate-logo m-0"><span class="brand-lockup">' in public  # brand logo (built-in until one is uploaded)
     assert client.get("/certificates/SA-0000-0000").status_code == 404
     assert _q(app, "SELECT COUNT(*) n FROM outbox WHERE subject LIKE 'Certificate earned%'", one=True)["n"] == 1
 

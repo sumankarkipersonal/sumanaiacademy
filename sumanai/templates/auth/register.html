@@ -6,6 +6,7 @@
   <h1>Create your account</h1>
   <form class="form card" method="post" novalidate>
     {{ csrf() }}
+    {% if errors.form %}<p class="flash error m-0" role="alert">{{ errors.form }}</p>{% endif %}
     <div class="row">
       {{ field("first_name", "First name", form, errors, attrs='autocomplete="given-name"') }}
       {{ field("last_name", "Last name", form, errors, attrs='autocomplete="family-name"') }}
@@ -28,6 +29,8 @@
     </div>
     <label class="option"><input type="checkbox" name="marketing_opt_in" value="1" {{ 'checked' if form.get('marketing_opt_in') }}>
       <span>Email me about new courses, cohorts and free resources (optional, unsubscribe any time)</span></label>
+    <p class="small muted m-0">By creating an account you agree to the <a href="{{ url_for('site.terms') }}">Terms</a>
+      and confirm you've read the <a href="{{ url_for('site.privacy') }}">Privacy Policy</a>.</p>
     <button class="btn" type="submit">Create account</button>
     <p class="small">Already have an account? <a href="{{ url_for('auth.login', next=request.args.get('next')) }}">Log in</a></p>
   </form>

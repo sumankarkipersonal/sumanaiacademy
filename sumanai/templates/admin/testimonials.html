@@ -1,0 +1,36 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <p class="small"><a href="{{ url_for('reviews.admin_reviews') }}">← Reviews</a></p>
+  <h1>Testimonials</h1>
+  <p class="muted">Quotes shown on the homepage (and on a course page when linked to that course). Only publish real feedback, with the person's permission.</p>
+  <div class="grid-2 even">
+    <div class="stack">
+      {% for t in rows %}
+        <div class="card">
+          <blockquote class="m-0">“{{ t.quote }}”</blockquote>
+          <p class="small" style="margin:.4rem 0 0"><strong>{{ t.name }}</strong>{% if t.role %}, {{ t.role }}{% endif %}
+            {% if t.course_title %}· <span class="muted">{{ t.course_title }}</span>{% endif %}
+            {% if not t.is_published %}<span class="pill grey">hidden</span>{% endif %}{% if t.mentions_live %}<span class="pill">live classes</span>{% endif %}</p>
+          <p class="small" style="margin:.3rem 0 0"><a href="{{ url_for('reviews.admin_testimonials', t_id=t.id) }}">edit</a> ·
+            <form class="inline" method="post" action="{{ url_for('reviews.admin_testimonial_delete', t_id=t.id) }}" data-confirm="Delete this testimonial?">{{ csrf() }}<button class="link-btn small">delete</button></form></p>
+        </div>
+      {% else %}<p class="muted">No testimonials yet. Until you add some, the homepage shows the sample ones from the content file.</p>{% endfor %}
+    </div>
+    <form class="form card" method="post" action="{{ url_for('reviews.admin_testimonials', t_id=current.id) if current else url_for('reviews.admin_testimonials') }}">{{ csrf() }}
+      <h2 class="m-0">{{ 'Edit testimonial' if current else 'Add a testimonial' }}</h2>
+      <div><label for="quote">Quote</label><textarea id="quote" name="quote" required maxlength="1500">{{ current.quote if current else '' }}</textarea></div>
+      <div class="row"><div><label for="name">Name</label><input id="name" name="name" required maxlength="100" value="{{ current.name if current else '' }}"></div>
+        <div><label for="role">Role (optional)</label><input id="role" name="role" maxlength="150" value="{{ current.role if current else '' }}" placeholder="Data analyst, London"></div></div>
+      <div class="row"><div><label for="course_id">Course (optional)</label><select id="course_id" name="course_id"><option value="">— General —</option>
+          {% for c in courses %}<option value="{{ c.id }}" {{ 'selected' if current and current.course_id == c.id }}>{{ c.title }}</option>{% endfor %}</select></div>
+        <div><label for="position">Order (lower first)</label><input id="position" type="number" name="position" value="{{ current.position if current else 0 }}"></div></div>
+      <label class="option"><input type="checkbox" name="mentions_live" value="1" {{ 'checked' if current and current.mentions_live }}> Talks about the live classes</label>
+      <label class="option"><input type="checkbox" name="is_published" value="1" {{ 'checked' if not current or current.is_published }}> Published</label>
+      <div class="actions m-0"><button class="btn btn-sm">Save</button>
+        {% if current %}<a class="btn btn-ghost btn-sm" href="{{ url_for('reviews.admin_testimonials') }}">Cancel</a>{% endif %}</div>
+    </form>
+  </div>
+</div>
+{% endblock %}

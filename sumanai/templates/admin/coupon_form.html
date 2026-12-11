@@ -20,7 +20,8 @@
     <div><label for="course_id">Applies to</label>
       <select id="course_id" name="course_id"><option value="">All courses &amp; cohorts</option>
         {% for c in courses %}<option value="{{ c.id }}" {{ 'selected' if form.get('course_id')|int(0) == c.id }}>{{ c.title }}</option>{% endfor %}</select>
-      <div class="small muted">A course-specific code works for that course's self-paced purchase and all of its cohorts.</div></div>
+      <div class="small muted">A course-specific code works for that course's self-paced purchase and all of its cohorts.</div>
+      {% if errors and errors.get('course_id') %}<div class="field-error">{{ errors['course_id'] }}</div>{% endif %}</div>
     <div class="row">
       {{ field("min_amount", "Minimum purchase (blank = none)", form, errors, required=false, attrs='inputmode="decimal"') }}
       {{ field("max_uses", "Total uses (blank = unlimited)", form, errors, type="number", required=false, attrs='min="1"') }}

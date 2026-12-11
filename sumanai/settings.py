@@ -5,11 +5,13 @@ DEFAULTS = {
     "student_blogging": "1",           # enrolled students may write posts for review
     "comments_enabled": "1",           # logged-in users may comment on blog posts
     "comments_require_approval": "0",  # hold new comments for moderation
+    "reviews_require_approval": "0",   # hold new course reviews for moderation
 }
 LABELS = {
     "student_blogging": "Student blogging (enrolled students can submit posts for your review)",
     "comments_enabled": "Blog comments (logged-in users can comment on published posts)",
     "comments_require_approval": "Hold new comments for approval before they appear",
+    "reviews_require_approval": "Hold new course reviews for approval before they appear",
 }
 
 

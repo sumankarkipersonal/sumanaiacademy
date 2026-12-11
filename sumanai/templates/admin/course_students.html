@@ -2,7 +2,7 @@
 {% from "_macros.html" import csrf %}
 {% block admin %}
 <div class="stack">
-  <p class="small"><a href="{{ url_for('admin.course_manage', course_id=course.id) }}">← {{ course.title }}</a></p>
+  <p class="small">{% if can('content') %}<a href="{{ url_for('admin.course_manage', course_id=course.id) }}">← {{ course.title }}</a>{% else %}<a href="{{ url_for('admin.courses') }}">← Courses</a>{% endif %}</p>
   <h1>Students &amp; progress</h1>
   <p class="small muted">Students earn a certificate automatically once every lesson is complete, every quiz passed and every assignment graded. You can also issue one by hand (e.g. for attendance-based cohorts).</p>
   <div class="table-wrap"><table>
@@ -11,14 +11,18 @@
       <tr><td>{{ e.first_name }} {{ e.last_name }}<br><span class="small muted">{{ e.email }}</span></td>
         <td>{{ e.cohort_name or 'Self-paced' }}<br><span class="small muted">{{ e.source }} · {{ e.created_at|localtime('%d %b %Y') }}</span></td>
         <td style="min-width:160px">{% if total %}<div class="progress"><span style="width: {{ pct }}%"></span></div><span class="small muted">{{ pct }}% ({{ done }}/{{ total }})</span>{% else %}—{% endif %}</td>
-        <td><span class="pill {{ 'green' if e.status == 'active' else 'grey' }}">{{ e.status }}</span></td>
+        <td><span class="pill {{ 'green' if e.status == 'active' else 'grey' }}">{{ e.status }}</span>
+          {% if not e.cohort_id and can('students') %}<form class="inline" method="post" action="{{ url_for('admin.enrollment_toggle', enrollment_id=e.id) }}"
+              {% if e.status == 'active' %}data-confirm="Unenroll this student? They lose access to the course."{% endif %}>{{ csrf() }}
+            <button class="link-btn small">{{ 'Unenroll' if e.status == 'active' else 'Re-enroll' }}</button></form>{% endif %}</td>
         <td class="small">{% if item.cert %}
             <a href="{{ url_for('certificates.view', code=item.cert.code) }}">{{ item.cert.code }}</a>
-            <form class="inline" method="post" action="{{ url_for('certificates.admin_revoke', cert_id=item.cert.id) }}" data-confirm="Revoke this certificate?">{{ csrf() }}<button class="link-btn">revoke</button></form>
+            {% if can('grading') %}<form class="inline" method="post" action="{{ url_for('certificates.admin_revoke', cert_id=item.cert.id) }}" data-confirm="Revoke this certificate?">{{ csrf() }}<button class="link-btn">revoke</button></form>{% endif %}
           {% else %}
             {% if item.eligible %}<span class="pill green">Eligible</span><br>{% endif %}
-            <form class="inline" method="post" action="{{ url_for('certificates.admin_issue', course_id=course.id) }}">{{ csrf() }}
+            {% if can('grading') %}<form class="inline" method="post" action="{{ url_for('certificates.admin_issue', course_id=course.id) }}">{{ csrf() }}
               <input type="hidden" name="user_id" value="{{ e.user_id }}"><button class="link-btn">Issue certificate</button></form>
+            {% else %}—{% endif %}
           {% endif %}</td></tr>
     {% else %}<tr><td colspan="5" class="muted">No students yet.</td></tr>{% endfor %}</tbody>
   </table></div>

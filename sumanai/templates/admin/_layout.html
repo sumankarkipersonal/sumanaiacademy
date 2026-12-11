@@ -1,23 +1,57 @@
 {% extends "base.html" %}
+{#- The admin shell: its own top bar and a sidebar grouped by task. None of the public
+    site's marketing chrome (main menu, newsletter footer, cookie banner, site notices)
+    appears here. Menu items are filtered by role in navigation.admin_nav(); the server
+    enforces the same permissions on every request. -#}
 {% block title %}Admin · {{ config.SITE_NAME }}{% endblock %}
+{% block body_class %}area-admin{% endblock %}
+
+{% block header %}
+<header class="admin-topbar">
+  <input type="checkbox" id="admin-nav-toggle" class="nav-toggle" aria-controls="admin-sidebar">
+  <label for="admin-nav-toggle" class="menu-btn admin-menu-btn"><span aria-hidden="true">☰</span><span class="sr-only">Admin menu</span></label>
+  {% from "_macros.html" import brand_logo %}<a class="admin-brand" href="{{ url_for('admin.index') }}" aria-label="{{ config.SITE_NAME }} admin: dashboard"><span class="brand-chip">{{ brand_logo(site.logo, config.SITE_NAME) }}</span> <small>Admin</small></a>
+  <div class="admin-topbar-right">
+    <a class="topbar-link" href="{{ url_for('public.home') }}" target="_blank" rel="noopener">View site <span aria-hidden="true">↗</span></a>
+    {% include "_bell.html" %}
+    <details class="user-menu">
+      <summary>{% from "_macros.html" import avatar %}{{ avatar(g.user, "sm") }}
+        <span class="user-menu-name">{{ g.user.first_name }}</span><span class="sr-only"> account menu</span></summary>
+      <div class="user-menu-panel card">
+        <p class="small muted m-0">{{ g.user.first_name }} {{ g.user.last_name }}<br>{{ role_label(g.user.role) }}</p>
+        <a href="{{ url_for('student.profile') }}">Profile &amp; security</a>
+        <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="link-btn" type="submit">Log out</button></form>
+      </div>
+    </details>
+  </div>
+</header>
+{% endblock %}
+
+{% block notices %}{% endblock %}
+{% block flashes %}{% endblock %}
+
 {% block content %}
-<div class="container">
-  <nav class="admin-nav" aria-label="Admin">
-    <a href="{{ url_for('admin.index') }}"><strong>Admin</strong></a>
-    <a href="{{ url_for('analytics.admin_analytics') }}">Analytics</a>
-    <a href="{{ url_for('admin.course_form') }}">+ New course</a>
-    <a href="{{ url_for('admin_lms.blog_list') }}">Blog</a>
-    <a href="{{ url_for('admin_community.comments') }}">Comments</a>
-    <a href="{{ url_for('admin_community.announcements') }}">Announcements</a>
-    <a href="{{ url_for('admin_community.notices') }}">Site notices</a>
-    <a href="{{ url_for('admin_community.coupons') }}">Coupons</a>
-    <a href="{{ url_for('affiliates.admin_list') }}">Affiliates</a>
-    <a href="{{ url_for('marketing.admin_newsletter') }}">Newsletter</a>
-    <a href="{{ url_for('admin.orders') }}">Orders</a>
-    <a href="{{ url_for('admin.messages') }}">Messages</a>
-    <a href="{{ url_for('admin.outbox') }}">Email log</a>
-    <a href="{{ url_for('admin_community.settings') }}">Settings</a>
-  </nav>
-  {% block admin %}{% endblock %}
+<div class="admin-shell">
+  <aside class="admin-sidebar" id="admin-sidebar">
+    <nav aria-label="Admin">
+      {% for group in admin_nav() %}
+        <p class="nav-group">{{ group.label }}</p>
+        <ul>{% for item in group['items'] %}
+          <li><a href="{{ item.url }}"{% if item.active %} class="active" aria-current="page"{% endif %}>{{ item.label }}</a></li>
+        {% endfor %}</ul>
+      {% endfor %}
+    </nav>
+    {% if g.user.role != 'admin' %}
+      <p class="sidebar-note small">Signed in as {{ role_label(g.user.role) }}{{ ': you only see your assigned courses' if g.user.role == 'ta' }}.</p>
+    {% endif %}
+  </aside>
+  <div class="admin-main">
+    {% include "_flashes.html" %}
+    {% block admin %}{% endblock %}
+  </div>
 </div>
 {% endblock %}
+
+{% block footer %}{% endblock %}
+{% block cookie_banner %}{% endblock %}

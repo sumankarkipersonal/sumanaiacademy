@@ -16,22 +16,33 @@
 
 {% if sub %}
   <div class="card stack">
-    <h3 style="margin:0">Your submission</h3>
+    <h3 class="m-0">Your submission</h3>
     <p class="small"><a href="{{ url_for('learn.my_submission', slug=course.slug, assignment_id=a.id) }}">{{ sub.original_name }}</a>
       · submitted {{ sub.submitted_at|localtime }}{% if sub.is_late %} (late){% endif %}</p>
     {% if sub.grade is not none %}
-      <p class="price" style="margin:0">{{ sub.grade }} / {{ a.max_points }}</p>
+      <p class="price m-0">{{ sub.grade }} / {{ a.max_points }}</p>
       {% if sub.feedback %}<div><strong>Feedback</strong><div class="prose">{{ sub.feedback|markdown }}</div></div>{% endif %}
+      {% if sub.grade is not none and rubric %}
+        <div class="table-wrap"><table><thead><tr><th>Criterion</th><th>Points</th></tr></thead><tbody>
+          {% for c in rubric %}<tr><td><strong>{{ c.title }}</strong>{% if c.description %}<br><span class="small muted">{{ c.description }}</span>{% endif %}</td>
+            <td>{{ c.points if c.points is not none else '—' }} / {{ c.max_points }}</td></tr>{% endfor %}
+        </tbody></table></div>
+      {% endif %}
+      {% if sub.grade is not none and sub.feedback_file %}
+        <p class="small"><a href="{{ url_for('learn.feedback_file', slug=course.slug, assignment_id=a.id) }}">⬇ Feedback file: {{ sub.feedback_file_name }}</a></p>
+      {% endif %}
     {% endif %}
   </div>
 {% endif %}
 
-{% if not sub or sub.grade is none %}
+{% if staff_preview %}
+  <p class="small muted">Staff preview: students submit their work here. Grade submissions from the admin area.</p>
+{% elif not sub or sub.grade is none %}
   <form class="form card" method="post" enctype="multipart/form-data">{{ csrf() }}
-    <h3 style="margin:0">{{ 'Replace your submission' if sub else 'Submit your work' }}</h3>
+    <h3 class="m-0">{{ 'Replace your submission' if sub else 'Submit your work' }}</h3>
     <div><label for="file">File ({% for t in allowed %}.{{ t }}{{ ', ' if not loop.last }}{% endfor %})</label>
       <input id="file" type="file" name="file" required accept="{% for t in allowed %}.{{ t }}{{ ',' if not loop.last }}{% endfor %}"></div>
-    {% if status == 'overdue' %}<p class="small muted" style="margin:0">The deadline has passed. You can still submit, and it will be marked late.</p>{% endif %}
+    {% if status == 'overdue' %}<p class="small muted m-0">The deadline has passed. You can still submit, and it will be marked late.</p>{% endif %}
     <div><button class="btn" type="submit">Upload</button></div>
   </form>
 {% endif %}

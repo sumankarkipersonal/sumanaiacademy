@@ -1,0 +1,15 @@
+{% extends "admin/_layout.html" %}
+{% block admin %}
+<div class="stack">
+  <h1>Email templates</h1>
+  <p class="muted">The automatic emails the site sends. Edit the wording; placeholders like <code>{first_name}</code> are filled in for each person.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Email</th><th>Subject</th><th>Status</th></tr></thead>
+    <tbody>{% for key, (label, subject, body, placeholders) in templates.items() %}
+      <tr><td><a href="{{ url_for('site.admin_email_template', key=key) }}"><strong>{{ label }}</strong></a></td>
+        <td class="small">{{ subject }}</td>
+        <td>{% if key in custom %}<span class="pill">customised {{ custom[key]|localtime('%d %b') }}</span>{% else %}<span class="small muted">default</span>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

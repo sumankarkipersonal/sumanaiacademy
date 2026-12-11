@@ -7,10 +7,12 @@ from .admin import slugify
 from .db import execute, query
 from .lms import render_markdown
 from .notifications import admin_ids, notify
+from .permissions import is_staff
 from .security import login_required
 from .settings import setting_on
 from .timeutil import utcnow_iso
 
+MAX_POST_BODY = 50_000
 bp = Blueprint("myblog", __name__, url_prefix="/dashboard/posts")
 
 
@@ -25,7 +27,7 @@ def unique_slug(text: str, exclude_id: int | None = None) -> str:
 def can_blog(user) -> bool:
     if user is None:
         return False
-    if user["role"] == "admin":
+    if is_staff(user):
         return True
     return setting_on("student_blogging") and bool(
         query("SELECT 1 FROM enrollments WHERE user_id = ? AND status = 'active'", (user["id"],), one=True))
@@ -64,7 +66,9 @@ def form(post_id=None):
         submit = f.get("action") == "submit"
         if not title or len(title) > 200:
             errors["title"] = "Give your post a title (up to 200 characters)."
-        if submit and len(body.strip()) < 100:
+        if len(body) > MAX_POST_BODY:
+            errors["body"] = f"Posts can be up to {MAX_POST_BODY:,} characters."
+        elif submit and len(body.strip()) < 100:
             errors["body"] = "Write at least a short paragraph (100+ characters) before submitting for review."
         if not errors:
             now = utcnow_iso()

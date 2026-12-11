@@ -4,14 +4,14 @@
 <div class="stack">
   <p class="small"><a href="{{ url_for('admin.course_manage', course_id=course.id) }}#assessments">← {{ course.title }}</a></p>
   <h1>{{ quiz.title if quiz else 'New quiz' }}</h1>
-  {% if quiz %}<div class="actions" style="margin:0">
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin_lms.quiz_results', quiz_id=quiz.id) }}">Results</a>
+  {% if quiz %}<div class="actions m-0">
+    {% if can('grading') %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin_lms.quiz_results', quiz_id=quiz.id) }}">Results</a>{% endif %}
     <a class="btn btn-ghost btn-sm" href="{{ url_for('learn.quiz', slug=course.slug, quiz_id=quiz.id) }}">Preview as student</a>
     <form class="inline" method="post" action="{{ url_for('admin_lms.quiz_delete', quiz_id=quiz.id) }}" data-confirm="Delete this quiz and all attempts?">{{ csrf() }}<button class="btn btn-danger btn-sm">Delete quiz</button></form>
   </div>{% endif %}
 
   <form class="form card" method="post" novalidate>{{ csrf() }}
-    <h3 style="margin:0">Settings</h3>
+    <h3 class="m-0">Settings</h3>
     {{ field("title", "Title", form, errors) }}
     {{ field("description", "Instructions (optional)", form, errors, required=false) }}
     <div class="row">
@@ -28,6 +28,17 @@
   </form>
 
   {% if quiz %}
+  <form class="form card" method="post" action="{{ url_for('content_tools.quiz_settings', quiz_id=quiz.id) }}">{{ csrf() }}
+    <h3 class="m-0">Timer &amp; placement</h3>
+    <div class="row">
+      <div><label for="time_limit_minutes">Time limit in minutes (0 = untimed)</label>
+        <input id="time_limit_minutes" type="number" name="time_limit_minutes" min="0" max="600" value="{{ quiz.time_limit_minutes }}"></div>
+      <div><label for="lesson_id">Show inside a lesson</label>
+        <select id="lesson_id" name="lesson_id"><option value="">— Not attached to a lesson —</option>
+          {% for l in lessons %}<option value="{{ l.id }}" {{ 'selected' if quiz.lesson_id == l.id }}>{{ l.title }}</option>{% endfor %}</select></div>
+    </div>
+    <div><button class="btn btn-sm">Save</button></div>
+  </form>
   <section id="questions" class="stack">
     <h2>Questions ({{ questions|length }})</h2>
     {% for q in questions %}
@@ -36,18 +47,18 @@
           <strong>{{ loop.index }}. {{ q.prompt|md_inline }}</strong>
           <form class="inline" method="post" action="{{ url_for('admin_lms.question_delete', question_id=q.id) }}" data-confirm="Delete this question?">{{ csrf() }}<button class="link-btn small">delete</button></form>
         </div>
-        <p class="small muted">{{ {'mcq': 'Multiple choice', 'true_false': 'True / False', 'short_answer': 'Short answer'}[q.kind] }} · {{ q.points }} pt
+        <p class="small muted">{{ {'mcq': 'Multiple choice', 'true_false': 'True / False', 'short_answer': 'Short answer', 'fill_blank': 'Fill in the blank'}[q.kind] }} · {{ q.points }} pt
           {% if q.kind == 'mcq' %} · options: {{ options_of(q)|join(' / ') }}{% endif %}</p>
-        <p class="small">Correct: <strong>{{ answer_of(q)|md_inline }}</strong>{% if q.kind == 'short_answer' and '|' in q.answer %} (also accepts: {{ q.answer.split('|')[1:]|join(', ') }}){% endif %}</p>
+        <p class="small">Correct: <strong>{{ answer_of(q)|md_inline }}</strong>{% if q.kind in ('short_answer', 'fill_blank') and '|' in q.answer %} (also accepts: {{ q.answer.split('|')[1:]|join(', ') }}){% endif %}</p>
       </div>
     {% endfor %}
 
     <form class="form card" method="post" action="{{ url_for('admin_lms.question_create', quiz_id=quiz.id) }}">{{ csrf() }}
-      <h3 style="margin:0">Add question</h3>
+      <h3 class="m-0">Add question</h3>
       <div class="row">
         <div><label for="kind">Type</label>
           <select id="kind" name="kind" data-question-kind>
-            <option value="mcq">Multiple choice</option><option value="true_false">True / False</option><option value="short_answer">Short answer</option></select></div>
+            <option value="mcq">Multiple choice</option><option value="true_false">True / False</option><option value="short_answer">Short answer</option><option value="fill_blank">Fill in the blank</option></select></div>
         <div><label for="points">Points</label><input id="points" type="number" name="points" value="1" min="1"></div>
       </div>
       <div><label for="prompt">Question</label><textarea id="prompt" name="prompt" required style="min-height:70px"></textarea></div>
@@ -59,6 +70,9 @@
         <select id="correct_tf" name="correct_tf"><option value="true">True</option><option value="false">False</option></select></div>
       <div data-kind="short_answer"><label for="accepted">Accepted answers (separate with | or new lines; matching ignores case and extra spaces)</label>
         <textarea id="accepted" name="accepted" style="min-height:70px"></textarea></div>
+      <div data-kind="fill_blank"><label for="accepted_blank">Accepted answers for the blank (separate with |)</label>
+        <textarea id="accepted_blank" name="accepted_blank" style="min-height:70px"></textarea>
+        <div class="small muted">Write the blank in the question as three underscores: “A Python ___ is immutable.”</div></div>
       <div><button class="btn btn-sm">Add question</button></div>
     </form>
   </section>

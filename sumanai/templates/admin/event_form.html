@@ -1,0 +1,35 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block admin %}
+<div class="stack" style="width:min(760px,100%)">
+  <p class="small"><a href="{{ url_for('events.admin_list') }}">← Events</a></p>
+  <h1>{{ 'Edit event' if event else 'New event' }}</h1>
+  <form class="form card" method="post" novalidate>{{ csrf() }}
+    <div class="row">
+      {{ field("title", "Title", form, errors, attrs='maxlength="200"') }}
+      <div><label for="kind">Type</label><select id="kind" name="kind">
+        {% for k, label in kinds.items() %}<option value="{{ k }}" {{ 'selected' if form.get('kind') == k }}>{{ label }}</option>{% endfor %}</select></div>
+    </div>
+    {{ field("slug", "Web address (optional)", form, errors, required=false, attrs='placeholder="auto from the title"') }}
+    {{ field("summary", "One-line summary", form, errors, required=false, attrs='maxlength="300"') }}
+    {{ field("description", "Description (Markdown)", form, errors, type="textarea", required=false, attrs='style="min-height:180px"') }}
+    <div class="row">
+      {{ field("starts_at", "Starts (" ~ config.DEFAULT_TIMEZONE ~ ")", form, errors, type="datetime-local") }}
+      {{ field("ends_at", "Ends", form, errors, type="datetime-local") }}
+    </div>
+    <div class="row">
+      {{ field("price", "Price (" ~ config.CURRENCY ~ ", 0 = free)", form, errors, attrs='inputmode="decimal"') }}
+      {{ field("capacity", "Places (blank = unlimited)", form, errors, type="number", required=false, attrs='min="1"') }}
+    </div>
+    {{ field("zoom_url", "Zoom join link (shown to registrants only)", form, errors, type="url", required=false, attrs='placeholder="https://zoom.us/j/..."') }}
+    {% if zoom_ready and not (event and event.zoom_meeting_id) %}
+      <label class="option"><input type="checkbox" name="create_zoom" value="1" {{ 'checked' if form.get('create_zoom') }}> Create the Zoom meeting automatically (if no link is set)</label>
+    {% endif %}
+    {{ field("recording_url", "Recording link (after the event)", form, errors, type="url", required=false) }}
+    <div><label for="status">Status</label><select id="status" name="status">
+      {% for v, l in [('draft', 'Draft (hidden)'), ('published', 'Published'), ('cancelled', 'Cancelled (registrants are notified)')] %}
+        <option value="{{ v }}" {{ 'selected' if form.get('status') == v }}>{{ l }}</option>{% endfor %}</select></div>
+    <div><button class="btn">Save event</button></div>
+  </form>
+</div>
+{% endblock %}

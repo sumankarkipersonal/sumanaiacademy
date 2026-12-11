@@ -1,0 +1,12 @@
+{% extends "admin/_layout.html" %}
+{% block title %}Courses · Admin{% endblock %}
+{% block admin %}
+<div class="page-head">
+  <div>
+    <h1>Courses</h1>
+    <p class="muted">{{ courses|length }} course{{ 's' if courses|length != 1 }}{{ ' assigned to you' if g.user.role == 'ta' }}.</p>
+  </div>
+  {% if can('content') %}<a class="btn" href="{{ url_for('admin.course_form') }}">New course</a>{% endif %}
+</div>
+{% include "admin/_course_table.html" %}
+{% endblock %}

@@ -18,13 +18,13 @@ import urllib.error
 import urllib.request
 from datetime import timedelta
 
-from flask import (Blueprint, Response, abort, current_app, flash, g, has_request_context, redirect, render_template,
-                   request, url_for)
+from flask import Blueprint, Response, abort, current_app, flash, g, has_request_context, redirect, render_template, request, url_for
 from itsdangerous import BadSignature, URLSafeSerializer
 
 from .db import execute, query
+from .emails import send_template
 from .mailer import send_email
-from .security import EMAIL_RE, admin_required, safe_next_url
+from .security import EMAIL_RE, admin_required, ip_prefix, rate_limited, safe_next_url
 from .timeutil import utcnow, utcnow_iso
 
 bp = Blueprint("marketing", __name__)
@@ -137,6 +137,9 @@ def newsletter_subscribe():
     back = safe_next_url(request.form.get("next")) or url_for("public.home")
     if request.form.get("website"):  # honeypot
         return redirect(back)
+    if rate_limited(f"newsletter-ip:{ip_prefix()}", 10, timedelta(hours=1)):
+        flash("Too many sign-ups from your network. Please try again later.", "warning")
+        return redirect(back)
     email = request.form.get("email", "").strip().lower()
     if not EMAIL_RE.match(email) or len(email) > 254:
         flash("Please enter a valid email address.", "error")
@@ -144,9 +147,7 @@ def newsletter_subscribe():
     already = query("SELECT status FROM subscribers WHERE email = ?", (email,), one=True)
     if not (already and already["status"] == "subscribed"):
         subscribe(email, request.form.get("first_name", "").strip()[:60], g.user["id"] if g.user else None, "website")
-        send_email(email, "You're subscribed to SumanAI Academy",
-                   "Thanks for subscribing! You'll hear about new courses, cohorts and free resources, "
-                   "usually no more than twice a month." + marketing_footer(email), unsubscribe_headers(email))
+        send_template(email, "newsletter_confirm", unsubscribe_headers(email), footer=marketing_footer(email))
     # Same message either way, so the form can't reveal who is subscribed.
     flash("Thanks! You're on the list. Check your inbox for a confirmation.", "success")
     return redirect(back)
@@ -174,7 +175,7 @@ class MailchimpClient:
         self.base = f"https://{api_key.rsplit('-', 1)[-1]}.api.mailchimp.com/3.0"
 
     def upsert(self, email: str, first_name: str, subscribed: bool, tags: list[str]) -> None:
-        member = hashlib.md5(email.lower().encode()).hexdigest()  # Mailchimp's member id scheme, not security
+        member = hashlib.md5(email.lower().encode(), usedforsecurity=False).hexdigest()  # Mailchimp's member id scheme, not security
         body = {"email_address": email, "status_if_new": "subscribed" if subscribed else "unsubscribed",
                 "status": "subscribed" if subscribed else "unsubscribed", "merge_fields": {"FNAME": first_name}}
         self._call("PUT", f"/lists/{self.audience_id}/members/{member}", body)
@@ -251,11 +252,8 @@ def send_cart_reminders(now=None) -> int:
             continue
         link = current_app.config["SITE_URL"].rstrip("/") + url_for("public.course_detail", slug=o["slug"])
         name = o["cohort_name"] or o["title"]
-        send_email(o["email"], f"Still thinking about {name}?",
-                   f"Hi {o['first_name']},\n\nYou started enrolling in {name} but didn't finish checking out. "
-                   f"Your place isn't reserved yet. Pick up where you left off here:\n{link}\n\n"
-                   "Questions before you decide? Just reply to this email.\n\nSuman" + marketing_footer(o["email"]),
-                   unsubscribe_headers(o["email"]))
+        send_template(o["email"], "cart_reminder", unsubscribe_headers(o["email"]), footer=marketing_footer(o["email"]),
+                      first_name=o["first_name"], item=name, link=link)
         sent += 1
     return sent
 
@@ -278,7 +276,8 @@ def admin_newsletter():
                            unsubscribe_headers(g.user["email"]))
                 flash(f"Test sent to {g.user['email']} (see the Email log).", "info")
                 return render_template("admin/newsletter.html", **_newsletter_ctx(form, errors))
-            recipients = query("SELECT email FROM subscribers WHERE status = 'subscribed'")
+            from .growth import segment_emails
+            recipients = [{"email": e} for e in segment_emails(form.get("segment", "all"))]
             for r in recipients:
                 send_email(r["email"], subject, body + marketing_footer(r["email"]), unsubscribe_headers(r["email"]))
             execute("INSERT INTO newsletters (subject, body, recipients, created_by, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -302,7 +301,9 @@ def _newsletter_ctx(form, errors):
     sources = query("SELECT CASE WHEN source = '' THEN 'other' ELSE source END src, COUNT(*) n FROM subscribers "
                     "WHERE status = 'subscribed' GROUP BY src ORDER BY n DESC")
     history = query("SELECT * FROM newsletters ORDER BY id DESC LIMIT 50")
-    return {"counts": counts, "integrations": integrations, "sources": sources, "history": history, "form": form,
+    from .growth import segment_options
+    segments = segment_options()
+    return {"counts": counts, "integrations": integrations, "sources": sources, "history": history, "form": form, "segments": segments,
             "errors": errors}
 
 

@@ -5,15 +5,31 @@
   <p class="small"><a href="{{ url_for('admin_lms.submissions', course_id=sub.course_id) }}">← Submissions</a></p>
   <h1>{{ sub.assignment_title }}</h1>
   <div class="card">
-    <p style="margin-top:0"><strong>{{ sub.first_name }} {{ sub.last_name }}</strong> · {{ sub.email }}</p>
+    <p class="mt-0"><strong>{{ sub.first_name }} {{ sub.last_name }}</strong> · {{ sub.email }}</p>
     <p class="small">Submitted {{ sub.submitted_at|localtime }}{% if sub.is_late %} <span class="pill amber">late</span>{% endif %}</p>
     <a class="btn btn-outline btn-sm" href="{{ url_for('admin_lms.submission_download', submission_id=sub.id) }}">Download {{ sub.original_name }}</a>
   </div>
-  <form class="form card" method="post">{{ csrf() }}
+  <form class="form card" method="post" enctype="multipart/form-data">{{ csrf() }}
     {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+    {% if criteria %}
+      <fieldset class="rubric"><legend><strong>Rubric</strong> <span class="small muted">(the grade is the total, capped at {{ sub.max_points }})</span></legend>
+        {% for c in criteria %}
+          <div class="row"><div><label for="criterion_{{ c.id }}">{{ c.title }} <span class="small muted">/ {{ c.max_points }}</span></label>
+            {% if c.description %}<div class="small muted">{{ c.description }}</div>{% endif %}</div>
+            <div><input id="criterion_{{ c.id }}" type="number" name="criterion_{{ c.id }}" min="0" max="{{ c.max_points }}" required
+              value="{{ scores.get(c.id, '') }}"></div></div>
+        {% endfor %}
+      </fieldset>
+      <input type="hidden" name="grade" value="0">
+    {% else %}
     <div><label for="grade">Grade (out of {{ sub.max_points }})</label>
-      <input id="grade" type="number" name="grade" min="0" max="{{ sub.max_points }}" value="{{ sub.grade if sub.grade is not none else '' }}" required></div>
+      <input id="grade" type="number" name="grade" min="0" max="{{ sub.max_points }}" value="{{ sub.grade if sub.grade is not none else '' }}" required>
+      <div class="small muted"><a href="{{ url_for('grading_tools.rubric', assignment_id=sub.assignment_id) }}">Add a rubric</a> to grade by criteria.</div></div>
+    {% endif %}
     <div><label for="feedback">Feedback (Markdown)</label><textarea id="feedback" name="feedback" style="min-height:180px">{{ sub.feedback }}</textarea></div>
+    <div><label for="feedback_file">Feedback file (optional: an annotated copy, a marked-up PDF…)</label>
+      <input id="feedback_file" type="file" name="feedback_file">
+      {% if sub.feedback_file %}<div class="small">Current: <a href="{{ url_for('grading_tools.feedback_download', submission_id=sub.id) }}">{{ sub.feedback_file_name }}</a> (uploading replaces it)</div>{% endif %}</div>
     <label><input type="checkbox" name="notify" value="1" checked> Email the student that their grade is ready</label>
     <div><button class="btn">Save grade</button></div>
   </form>

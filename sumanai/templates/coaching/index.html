@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}1-on-1 coaching · {{ config.SITE_NAME }}{% endblock %}
+{% block meta_description %}Book a 1-on-1 coaching session or small-group workshop with {{ config.INSTRUCTOR_NAME }}.{% endblock %}
+{% block content %}
+<div class="container stack">
+  <div><h1>Coaching &amp; 1-on-1 sessions</h1>
+    <p class="lead muted">Personal help with your code, your project or your career in AI, Python and web development. Pick a time that suits you.</p></div>
+  <div class="grid">
+    {% for r in rows %}{% set o = r.o %}
+      <article class="card stack">
+        <div><span class="pill">{{ o.duration_minutes }} min</span> <span class="pill grey">{{ '1-on-1' if o.capacity == 1 else 'Small group, up to ' ~ o.capacity }}</span></div>
+        <h2 style="margin:0; font-size:1.2rem"><a href="{{ url_for('coaching.offering', slug=o.slug) }}">{{ o.title }}</a></h2>
+        {% if o.description %}<p class="small muted m-0">{{ o.description|truncate(180) }}</p>{% endif %}
+        <p class="price m-0">{{ o.price_pence|money }}</p>
+        {% if r.next %}<p class="small m-0">Next available: <strong>{{ r.next.starts_at|localtime }}</strong> · {{ r.count }} time{{ 's' if r.count != 1 }} open</p>
+        {% else %}<p class="small muted m-0">No times open right now: check back soon.</p>{% endif %}
+        <div><a class="btn btn-sm" href="{{ url_for('coaching.offering', slug=o.slug) }}">{{ 'Choose a time' if r.next else 'Details' }}</a></div>
+      </article>
+    {% else %}<div class="card"><p class="muted m-0">Coaching sessions aren't open for booking yet. <a href="{{ url_for('public.contact') }}">Get in touch</a> if you'd like one.</p></div>{% endfor %}
+  </div>
+  {% if g.user %}<p class="small"><a href="{{ url_for('coaching.my_bookings') }}">My bookings →</a></p>{% endif %}
+</div>
+{% endblock %}

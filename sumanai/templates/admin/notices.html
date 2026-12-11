@@ -20,20 +20,25 @@
       </tbody>
     </table></div>
     <form class="form card" method="post" action="{{ url_for('admin_community.notices', notice_id=notice.id) if notice else url_for('admin_community.notices') }}" novalidate>{{ csrf() }}
-      <h2 style="margin:0">{{ 'Edit notice' if notice else 'New notice' }}</h2>
+      <h2 class="m-0">{{ 'Edit notice' if notice else 'New notice' }}</h2>
       {{ field("message", "Message", form, errors, attrs='maxlength="300"') }}
       <div class="row">
         {{ field("link_url", "Link (optional)", form, errors, required=false, attrs='placeholder="/courses or https://…"') }}
         {{ field("link_text", "Link text", form, errors, required=false, attrs='placeholder="Learn more"') }}
       </div>
-      <div><label for="style">Style</label>
-        <select id="style" name="style">{% for s in ['info', 'success', 'warning'] %}<option {{ 'selected' if form.get('style') == s }}>{{ s }}</option>{% endfor %}</select></div>
+      <div class="row">
+        <div><label for="style">Style</label>
+          <select id="style" name="style">{% for s in ['info', 'success', 'warning'] %}<option {{ 'selected' if form.get('style') == s }}>{{ s }}</option>{% endfor %}</select></div>
+        <div><label for="display">Show as</label>
+          <select id="display" name="display"><option value="banner">Banner across the top</option>
+            <option value="modal" {{ 'selected' if form.get('display') == 'modal' }}>Pop-up (shown once per visitor)</option></select></div>
+      </div>
       <div class="row">
         {{ field("starts_at", "Show from (" ~ config.DEFAULT_TIMEZONE ~ ")", form, errors, type="datetime-local", required=false) }}
         {{ field("ends_at", "Show until", form, errors, type="datetime-local", required=false) }}
       </div>
       <label class="option"><input type="checkbox" name="is_active" value="1" {{ 'checked' if form.get('is_active') }}> Active</label>
-      <div class="actions" style="margin:0"><button class="btn">Save notice</button>
+      <div class="actions m-0"><button class="btn">Save notice</button>
         {% if notice %}<a class="btn btn-ghost" href="{{ url_for('admin_community.notices') }}">Cancel</a>{% endif %}</div>
     </form>
   </div>

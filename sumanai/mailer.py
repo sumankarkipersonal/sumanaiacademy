@@ -6,6 +6,7 @@ sends queued mail over SMTP, retrying failures up to MAX_ATTEMPTS times. Without
 MAIL_SERVER configured, messages stay in the admin Email log.
 """
 import json
+import logging
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -15,6 +16,8 @@ from flask import current_app
 
 from .db import execute, query
 from .timeutil import utcnow_iso
+
+log = logging.getLogger("sumanai.mailer")
 
 MAX_ATTEMPTS = 5
 ALLOWED_HEADERS = {"List-Unsubscribe", "List-Unsubscribe-Post"}
@@ -76,6 +79,6 @@ def deliver_pending(limit: int = 200, connection_factory=None) -> tuple[int, int
     finally:
         try:
             conn.quit()
-        except Exception:
-            pass
+        except (smtplib.SMTPException, OSError):  # the batch already finished; a failed goodbye isn't an error
+            log.debug("SMTP quit failed", exc_info=True)
     return sent, failed

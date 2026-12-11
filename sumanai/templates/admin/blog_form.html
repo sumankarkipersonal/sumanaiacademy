@@ -1,20 +1,20 @@
 {% extends "admin/_layout.html" %}
-{% from "_macros.html" import csrf, field %}
+{% from "_macros.html" import image_upload, csrf, field %}
 {% block admin %}
 <div class="stack">
   <p class="small"><a href="{{ url_for('admin_lms.blog_list') }}">← All posts</a></p>
   <h1>{{ 'Edit post' if post else 'New post' }} {% if post %}<span class="pill {{ {'published': 'green', 'pending': 'amber', 'rejected': 'red'}.get(post.status, 'grey') }}">{{ post.status }}</span>{% endif %}</h1>
   {% if author and author.id != g.user.id %}
-    <p class="muted" style="margin:0">By <strong>{{ author.first_name }} {{ author.last_name }}</strong> ({{ author.email }}){% if post.submitted_at %} · submitted {{ post.submitted_at|localtime }}{% endif %}</p>
+    <p class="muted m-0">By <strong>{{ author.first_name }} {{ author.last_name }}</strong> ({{ author.email }}){% if post.submitted_at %} · submitted {{ post.submitted_at|localtime }}{% endif %}</p>
   {% endif %}
   {% if post and post.status == 'pending' %}
     <div class="card stack" id="review" style="border-color: var(--warn)">
-      <h2 style="margin:0">Review this post</h2>
-      <p class="small muted" style="margin:0">Approve to publish it now, or request changes with a private note to the author. You can also edit the text below before approving.</p>
+      <h2 class="m-0">Review this post</h2>
+      <p class="small muted m-0">Approve to publish it now, or request changes with a private note to the author. You can also edit the text below before approving.</p>
       <form class="form" method="post" action="{{ url_for('admin_community.blog_review', post_id=post.id) }}">{{ csrf() }}
         <label for="feedback">Note to the author (required when requesting changes)</label>
         <textarea id="feedback" name="feedback" style="min-height:80px"></textarea>
-        <div class="actions" style="margin:0">
+        <div class="actions m-0">
           <button class="btn btn-success" name="decision" value="approve">Approve &amp; publish</button>
           <button class="btn btn-danger" name="decision" value="reject">Request changes</button>
         </div>
@@ -24,7 +24,7 @@
     <div class="flash warning">Changes requested: {{ post.review_feedback }}</div>
   {% endif %}
   {% if post and post.status == 'published' %}
-    <div class="actions" style="margin:0">
+    <div class="actions m-0">
       <form method="post" action="{{ url_for('admin_community.blog_feature', post_id=post.id) }}">{{ csrf() }}
         <button class="btn btn-ghost btn-sm">{{ '★ Featured: unfeature' if post.is_featured else '☆ Feature on blog & homepage' }}</button></form>
       {% if author and author.id != g.user.id %}
@@ -43,12 +43,13 @@
       {{ field("excerpt", "Excerpt (shown in listings and on the homepage)", form, errors, required=false, attrs='maxlength="300"') }}
       <div><label for="body">Post (Markdown)</label>
         <textarea id="body" name="body" style="min-height: 360px; font-family: ui-monospace, monospace; font-size: .9rem">{{ form.get('body', '') }}</textarea></div>
-      <div class="actions" style="margin:0">
+      <div class="actions m-0">
         <button class="btn" name="action" value="publish">{{ 'Update' if post and post.status == 'published' else 'Publish' }}</button>
         <button class="btn btn-outline" name="action" value="draft">{{ 'Unpublish (save as draft)' if post and post.status == 'published' else 'Save draft' }}</button>
       </div>
     </form>
-    <div class="card"><p class="small muted" style="margin-top:0">Preview (last saved)</p><div class="prose">{{ preview }}</div></div>
+    {{ image_upload(url_for('content_tools.editor_image'), 'body') }}
+    <div class="card"><p class="small muted mt-0">Preview (last saved)</p><div class="prose">{{ preview }}</div></div>
   </div>
 </div>
 {% endblock %}

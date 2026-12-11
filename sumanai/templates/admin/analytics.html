@@ -2,9 +2,9 @@
 {% from "_macros.html" import bar_chart %}
 {% block admin %}
 <div class="stack">
-  <div class="actions" style="margin:0; justify-content:space-between; align-items:center">
-    <h1 style="margin:0">Analytics</h1>
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('analytics.transactions_csv') }}?range=custom&amp;from={{ start.isoformat() }}&amp;to={{ end.isoformat() }}">⬇ Transactions CSV (this period)</a>
+  <div class="actions m-0 between">
+    <h1 class="m-0">Analytics</h1>
+    {% if can('finance') %}<a class="btn btn-ghost btn-sm" href="{{ url_for('analytics.transactions_csv') }}?range=custom&amp;from={{ start.isoformat() }}&amp;to={{ end.isoformat() }}">⬇ Transactions CSV (this period)</a>{% endif %}
   </div>
 
   {# Filters: one row above the charts #}
@@ -21,9 +21,9 @@
       <button class="btn btn-ghost {{ 'btn-outline' if preset == 'custom' }}">Custom range</button>
     </form>
   </div>
-  <p class="small muted" style="margin:0">Showing {{ start.strftime('%d %b %Y') }} – {{ end.strftime('%d %b %Y') }} (UTC dates).
+  <p class="small muted m-0">Showing {{ start.strftime('%d %b %Y') }} – {{ end.strftime('%d %b %Y') }} (UTC dates).
     Figures {{ 'just updated' if cache_age < 2 else 'from ' ~ cache_age ~ 's ago' }} ·
-    <a href="{{ request.full_path }}{{ '&' if '?' in request.full_path else '?' }}fresh=1">Refresh now</a></p>
+    <a href="{{ url_for('analytics.admin_analytics', **dict(request.args.items(), fresh=1)) }}">Refresh now</a></p>
 
   <h2>Sales</h2>
   <div class="stats">
@@ -33,6 +33,11 @@
       <div class="small muted">{{ by_type.self_paced.n if by_type.self_paced else 0 }} orders</div></div>
     <div class="card stat"><div class="small muted">Cohort revenue</div><div class="n">{{ (by_type.cohort.revenue if by_type.cohort else 0)|cash }}</div>
       <div class="small muted">{{ by_type.cohort.n if by_type.cohort else 0 }} orders</div></div>
+    {% set other = [('bundle', 'Bundles'), ('subscription', 'All-Access'), ('event', 'Events'), ('certificate', 'Certificates'), ('booking', 'Coaching')] %}
+    {% for key, label in other if by_type.get(key) %}
+      <div class="card stat"><div class="small muted">{{ label }} revenue</div><div class="n">{{ by_type[key].revenue|cash }}</div>
+        <div class="small muted">{{ by_type[key].n }} orders</div></div>
+    {% endfor %}
     <div class="card stat"><div class="small muted">Last 24h / 7d / 30d</div>
       <div><strong>{{ kpi.revenue_today|cash }}</strong> / <strong>{{ kpi.revenue_week|cash }}</strong> / <strong>{{ kpi.revenue_month|cash }}</strong></div>
       <div class="small muted">All time {{ kpi.revenue_all|cash }}</div></div>
@@ -79,12 +84,14 @@
       {% for p in popular %}
         <div class="hbar"><span class="small">{{ p.title }}</span><span class="track"><span style="width: {{ p.students * 100 / top }}%"></span></span><strong class="small">{{ p.students }}</strong></div>
       {% else %}<p class="muted">No enrollments yet.</p>{% endfor %}</section>
-    <section><h3>Where students are (by time zone)</h3>
-      {% set topz = timezones[0].n if timezones else 1 %}
-      {% for t in timezones %}
-        <div class="hbar"><span class="small">{{ t.timezone }}</span><span class="track"><span style="width: {{ t.n * 100 / topz }}%"></span></span><strong class="small">{{ t.n }}</strong></div>
+    <section><h3>Where students are</h3>
+      {% set topc = countries[0][1] if countries else 1 %}
+      {% for name, n in countries %}
+        <div class="hbar"><span class="small">{{ name }}</span><span class="track"><span style="width: {{ n * 100 / topc }}%"></span></span><strong class="small">{{ n }}</strong></div>
       {% else %}<p class="muted">No students yet.</p>{% endfor %}
-      <p class="small muted">Based on the time zone each student chose; a privacy-friendly proxy for location.</p></section>
+      <p class="small muted">From the country on each student's profile, or their time zone when they haven't set one.</p>
+      <details class="small"><summary>By time zone</summary>
+        {% for t in timezones %}<div>{{ t.timezone }}: {{ t.n }}</div>{% endfor %}</details></section>
   </div>
 
   <h2>Engagement</h2>
@@ -95,6 +102,10 @@
       <div class="small muted">{{ quiz.n }} attempts · avg {{ quiz.avg_pct|round|int if quiz.avg_pct is not none else '—' }}%</div></div>
     <div class="card stat"><div class="small muted">Assignments on time</div><div class="n">{{ ((subs.n - subs.late) * 100 / subs.n)|round|int ~ '%' if subs.n else '—' }}</div>
       <div class="small muted">{{ subs.n }} submitted · {{ subs.graded }} graded</div></div>
+    <div class="card stat"><div class="small muted">Time spent learning</div><div class="n">{{ (learning.secs / 3600)|round(1) }}h</div>
+      <div class="small muted">{{ learning.learners }} learner{{ 's' if learning.learners != 1 }}{% if learning.learners %} · avg {{ (learning.secs / 60 / learning.learners)|round|int }} min each{% endif %}</div></div>
+    <div class="card stat"><div class="small muted">Live attendance</div><div class="n">{{ attendance_rate ~ '%' if attendance_rate is not none else '—' }}</div>
+      <div class="small muted">of marked seats, sessions in period</div></div>
     <div class="card stat"><div class="small muted">Community</div><div class="n">{{ community.posts }}</div>
       <div class="small muted">forum posts ({{ community.threads }} new threads) · {{ community.comments }} comments · {{ community.student_posts }} student posts</div></div>
   </div>
@@ -108,16 +119,26 @@
     {% else %}<tr><td colspan="5" class="muted">No self-paced courses.</td></tr>{% endfor %}</tbody>
   </table></div>
 
+  {% if time_by_course %}
+  <section><h3>Time spent by course (in period)</h3>
+    {% set topt = time_by_course[0].secs or 1 %}
+    {% for t in time_by_course %}
+      <div class="hbar"><span class="small">{{ t.title }}</span><span class="track"><span style="width: {{ t.secs * 100 / topt }}%"></span></span>
+        <strong class="small">{{ (t.secs / 3600)|round(1) }}h</strong></div>
+    {% endfor %}
+    <p class="small muted">Measured while a lesson page is open and visible.</p></section>
+  {% endif %}
+
   <h2>Cohort performance</h2>
   <div class="table-wrap"><table>
-    <thead><tr><th>Cohort</th><th>Seats</th><th>Avg. lesson progress</th><th>Avg. best quiz score</th><th>Submissions</th><th>Sessions held</th></tr></thead>
+    <thead><tr><th>Cohort</th><th>Seats</th><th>Avg. lesson progress</th><th>Avg. best quiz score</th><th>Submissions</th><th>Sessions held</th><th>Attendance</th></tr></thead>
     <tbody>{% for c in cohorts %}
       <tr><td><a href="{{ url_for('admin.cohort_manage', cohort_id=c.c.id) }}">{{ c.c.name }}</a><br><span class="small muted">{{ c.c.start_date|nicedate }}</span></td>
         <td>{{ c.seats }}/{{ c.c.capacity }}<br><span class="small muted">{{ c.fill }}% full</span></td>
         <td>{{ c.progress ~ '%' if c.progress is not none else '—' }}</td>
         <td>{{ c.quiz ~ '%' if c.quiz is not none else '—' }}</td>
         <td>{{ c.subs }}{% if c.late %} <span class="small muted">({{ c.late }} late)</span>{% endif %}</td>
-        <td>{{ c.sessions.done }}/{{ c.sessions.total }}</td></tr>
+        <td>{{ c.sessions.done }}/{{ c.sessions.total }}</td><td>{{ c.attendance ~ '%' if c.attendance is not none else '—' }}</td></tr>
     {% else %}<tr><td colspan="6" class="muted">No cohorts yet.</td></tr>{% endfor %}</tbody>
   </table></div>
 </div>

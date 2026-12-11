@@ -78,7 +78,10 @@ def current_utm() -> tuple[str, str, str]:
 
 @bp.app_context_processor
 def banner_context():
-    return {"cookie_banner": needs_consent_banner()}
+    from .settings import get_setting
+    analytics_on = bool(get_setting("ga_measurement_id"))
+    return {"cookie_banner": needs_consent_banner() or (analytics_on and consent() is None),
+            "analytics_consent": consent() == "yes"}
 
 
 @bp.post("/privacy/cookies")

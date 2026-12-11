@@ -48,7 +48,7 @@
       <h3>Cohort template</h3>
       <p class="small muted">Used to auto-generate each new cohort's live class schedule. Times are in {{ config.DEFAULT_TIMEZONE }}. Each cohort sets its own price.</p>
       <div><label>Class days</label>
-        <div class="actions" style="margin:0">
+        <div class="actions m-0">
           {% for name in weekday_names %}
             <label class="chip"><input type="checkbox" name="tpl_weekdays" value="{{ loop.index0 }}" {{ 'checked' if loop.index0 in selected_days }}> {{ name }}</label>
           {% endfor %}

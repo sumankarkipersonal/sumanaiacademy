@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}All-Access · {{ config.SITE_NAME }}{% endblock %}
+{% block meta_description %}One subscription for every self-paced course on {{ config.SITE_NAME }}.{% endblock %}
+{% block content %}
+<div class="container stack">
+  <div>
+    <h1>All-Access</h1>
+    <p class="lead muted">Every self-paced course in the library, for one subscription. Cancel any time.</p>
+  </div>
+
+  {% if sub %}
+    <div class="card stack">
+      <h2 class="m-0">You have All-Access ({{ sub.plan }})</h2>
+      {% if sub.status == 'active' %}
+        <p class="muted m-0">Renews {{ sub.current_period_end|localtime('%d %B %Y') }}.</p>
+        <form method="post" action="{{ url_for('subscriptions.cancel') }}" data-confirm="Cancel All-Access? You keep access until the end of the current period.">{{ csrf() }}
+          <button class="btn btn-ghost btn-sm">Cancel subscription</button></form>
+      {% else %}
+        <p class="muted m-0">Cancelled: your access continues until {{ sub.current_period_end|localtime('%d %B %Y') }}.</p>
+      {% endif %}
+    </div>
+  {% elif plans %}
+    <div class="grid">
+      {% for plan, price in plans.items() %}
+        <form class="card stack" method="post" action="{{ url_for('shop.subscribe') }}">{{ csrf() }}
+          <input type="hidden" name="plan" value="{{ plan }}">
+          <h2 class="m-0">{{ 'Monthly' if plan == 'monthly' else 'Annual' }}</h2>
+          <p class="price m-0">{{ price|money }}<span class="small muted"> / {{ 'month' if plan == 'monthly' else 'year' }}</span></p>
+          {% if plan == 'annual' and plans.monthly %}<p class="small seats m-0">Save {{ (plans.monthly * 12 - price)|money }} a year</p>{% endif %}
+          <ul class="checklist small"><li>All {{ courses|length }} self-paced courses</li><li>New courses as they launch</li><li>Certificates of completion</li></ul>
+          <div>{% if is_staff(g.user) %}<p class="small muted m-0">Staff accounts can't subscribe. Use a student account to take part.</p>{% else %}<button class="btn">Start {{ plan }} plan</button>{% endif %}</div>
+        </form>
+      {% endfor %}
+    </div>
+    {% if not g.user %}<p class="small muted">You'll be asked to log in or register first. Payment is by card through Stripe.</p>{% endif %}
+  {% else %}
+    <div class="card"><p class="muted m-0">All-Access isn't available yet. Each course can be bought on its own from the <a href="{{ url_for('public.courses') }}">courses page</a>.</p></div>
+  {% endif %}
+
+  <section><h2>Included courses</h2>
+    <div class="grid">{% for c in courses %}
+      <a class="card" href="{{ url_for('public.course_detail', slug=c.slug) }}"><strong>{{ c.title }}</strong>
+        {% if c.summary %}<p class="small muted" style="margin:.3rem 0 0">{{ c.summary }}</p>{% endif %}</a>
+    {% else %}<p class="muted">No self-paced courses are published yet.</p>{% endfor %}</div>
+    <p class="small muted">Live cohort courses are bought separately, because seats are limited.</p></section>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}{{ event.title }} · {{ config.SITE_NAME }}{% endblock %}
+{% block meta_description %}{{ event.summary or event.title }}{% endblock %}
+{% block head %}<script type="application/ld+json">{{ json_ld }}</script>{% endblock %}
+{% block content %}
+<div class="container grid-2">
+  <div class="stack">
+    <div><span class="pill">{{ kinds[event.kind] }}</span>
+      {% if event.status == 'draft' %}<span class="pill amber">Draft: only staff can see this</span>{% endif %}
+      {% if state == 'cancelled' %}<span class="pill red">Cancelled</span>{% endif %}</div>
+    <h1>{{ event.title }}</h1>
+    {% if event.summary %}<p class="lead muted">{{ event.summary }}</p>{% endif %}
+    <div class="prose">{{ event.description|markdown }}</div>
+    <section class="card"><h3>Your host</h3><p>{{ config.INSTRUCTOR_NAME }}. <a href="{{ url_for('public.about') }}">About me →</a></p></section>
+  </div>
+
+  <aside>
+    <div class="sticky card stack">
+      <p class="small m-0"><strong>{{ event.starts_at|localtime }}</strong><br>
+        until {{ event.ends_at|localtime('%H:%M') }} · online</p>
+      <p class="price m-0">{{ event.price_pence|money }}</p>
+      {% if seats_left is not none and state == 'open' %}<p class="small seats m-0">{{ seats_left }} place{{ 's' if seats_left != 1 }} left</p>{% endif %}
+
+      {% if reg %}
+        <div class="flash success m-0">You're registered.</div>
+        {% if state in ('open', 'full', 'live') and event.zoom_url %}
+          <a class="btn btn-success" href="{{ event.zoom_url }}" target="_blank" rel="noopener">Join on Zoom</a>
+          <p class="small muted m-0">The link is only shown to registered attendees: please don't share it.</p>
+        {% elif state in ('open', 'full') %}<p class="small muted m-0">The join link appears here before the start.</p>{% endif %}
+        {% if state == 'past' and event.recording_url %}<a class="btn btn-outline" href="{{ event.recording_url }}" target="_blank" rel="noopener">Watch the recording</a>{% endif %}
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('events.ics', slug=event.slug) }}">📅 Add to calendar</a>
+        {% if state == 'open' and not reg.order_id %}
+          <form method="post" action="{{ url_for('events.cancel_registration', slug=event.slug) }}" data-confirm="Cancel your registration?">{{ csrf() }}
+            <button class="link-btn small">Cancel my registration</button></form>
+        {% endif %}
+      {% elif state == 'open' and is_staff(g.user) %}
+        <p class="small muted m-0">Staff accounts can't register for events. Use a student account to take part.</p>
+        {% if can('live') %}<a class="btn btn-outline btn-sm" href="{{ url_for('events.admin_attendees', event_id=event.id) }}">See attendees</a>{% endif %}
+      {% elif state == 'open' %}
+        <form class="stack" method="post" action="{{ url_for('events.register', slug=event.slug) }}">{{ csrf() }}
+          {% if event.price_pence and payment_gateways|length > 1 %}
+            <fieldset class="small"><legend>Pay with</legend>
+              {% for key, label in payment_gateways %}<label class="option"><input type="radio" name="gateway" value="{{ key }}" {{ 'checked' if loop.first }}> {{ label }}</label>{% endfor %}</fieldset>
+          {% endif %}
+          {% if event.price_pence %}<details class="small"><summary>Have a coupon code?</summary>
+            <input name="coupon" autocomplete="off" maxlength="32" style="text-transform: uppercase" aria-label="Coupon code"></details>{% endif %}
+          <div><button class="btn">{{ 'Register free' if event.price_pence == 0 else 'Buy a ticket' }}</button></div>
+        </form>
+        {% if not g.user %}<p class="small muted m-0">You'll be asked to log in or create a free account first.</p>{% endif %}
+      {% elif state == 'full' %}<button class="btn" disabled>Fully booked</button>
+      {% elif state == 'past' %}
+        <p class="muted m-0">This event has finished.</p>
+        {% if event.recording_url and event.price_pence == 0 %}<a class="btn btn-outline" href="{{ event.recording_url }}" target="_blank" rel="noopener">Watch the recording</a>{% endif %}
+      {% elif state == 'live' %}<p class="muted m-0">Happening now.</p>
+      {% else %}<p class="muted m-0">This event was cancelled.</p>{% endif %}
+      <p class="small muted m-0">Times in {{ g.user.timezone if g.user else config.DEFAULT_TIMEZONE }}.</p>
+    </div>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}{{ bundle.title }} · {{ config.SITE_NAME }}{% endblock %}
+{% block meta_description %}{{ bundle.summary or bundle.title }}{% endblock %}
+{% block content %}
+<div class="container grid-2">
+  <div class="stack">
+    <div><span class="pill">Bundle</span>{% if not bundle.is_published %} <span class="pill amber">Draft</span>{% endif %}</div>
+    <h1>{{ bundle.title }}</h1>
+    {% if bundle.summary %}<p class="lead muted">{{ bundle.summary }}</p>{% endif %}
+    {% if bundle.description %}<div class="prose">{{ bundle.description|markdown }}</div>{% endif %}
+    <section><h2>What's included</h2>
+      <div class="stack">{% for it in items %}
+        <div class="card"><strong><a href="{{ url_for('public.course_detail', slug=it.slug) }}">{{ it.title }}</a></strong>
+          <span class="pill grey">{{ 'Self-paced' if it.course_type == 'self_paced' else 'Live cohort' }}</span>
+          {% if it.course_id in owned %}<span class="pill green">✓ You have this</span>{% endif %}
+          {% if it.cohort_name %}<p class="small muted" style="margin:.3rem 0 0">{{ it.cohort_name }} · starts {{ it.start_date|nicedate }}</p>{% endif %}
+          <p class="small muted" style="margin:.3rem 0 0">On its own: {{ (it.cohort_price if it.cohort_id else it.course_price)|money }}</p></div>
+      {% endfor %}</div></section>
+  </div>
+  <aside><div class="sticky card stack">
+    <p class="price m-0">{{ bundle.price_pence|money }}</p>
+    {% if value > bundle.price_pence %}<p class="small seats m-0">Save {{ (value - bundle.price_pence)|money }} compared with buying separately</p>{% endif %}
+    {% if problem %}
+      <div class="flash warning m-0">{{ problem }}</div>
+    {% elif is_staff(g.user) %}
+      <p class="small muted m-0">Staff accounts can't buy bundles. Use a student account to take part.</p>
+    {% elif owned|length == items|length %}
+      <a class="btn btn-success" href="{{ url_for('student.dashboard') }}">You own everything in this bundle</a>
+    {% else %}
+      <form class="stack" method="post" action="{{ url_for('shop.buy_bundle', slug=bundle.slug) }}">{{ csrf() }}
+        {% if payment_gateways|length > 1 %}<fieldset class="small"><legend>Pay with</legend>
+          {% for key, label in payment_gateways %}<label class="option"><input type="radio" name="gateway" value="{{ key }}" {{ 'checked' if loop.first }}> {{ label }}</label>{% endfor %}</fieldset>{% endif %}
+        <div><button class="btn">Buy the bundle</button></div></form>
+      {% if owned %}<p class="small muted m-0">You already have {{ owned|length }} of these; the bundle price stays the same.</p>{% endif %}
+      {% if not g.user %}<p class="small muted m-0">You'll be asked to log in or register first.</p>{% endif %}
+    {% endif %}
+  </div></aside>
+</div>
+{% endblock %}

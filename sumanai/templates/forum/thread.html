@@ -1,13 +1,13 @@
 {% extends "learn/_player.html" %}
-{% from "_macros.html" import csrf %}
+{% from "_macros.html" import csrf, avatar %}
 {% block page_title %}{{ thread.title }}{% endblock %}
 {% block player %}
 <p class="small"><a href="{{ url_for('forum.index', slug=course.slug) }}">← All discussions</a></p>
 <h1>{{ thread.title }}</h1>
 <p class="small muted">{% if thread.lesson_title %}Lesson: {{ thread.lesson_title }} · {% endif %}
   {% if thread.is_pinned %}<span class="pill">Pinned</span> {% endif %}{% if thread.is_locked %}<span class="pill grey">Locked</span>{% endif %}</p>
-{% if g.user.role == 'admin' %}
-  <div class="actions" style="margin:0">
+{% if moderator %}
+  <div class="actions m-0">
     <form method="post" action="{{ url_for('forum.moderate', slug=course.slug, thread_id=thread.id, action='pin') }}">{{ csrf() }}
       <button class="btn btn-ghost btn-sm">{{ 'Unpin' if thread.is_pinned else 'Pin' }}</button></form>
     <form method="post" action="{{ url_for('forum.moderate', slug=course.slug, thread_id=thread.id, action='lock') }}">{{ csrf() }}
@@ -17,12 +17,12 @@
 
 <div class="stack">
 {% for item in posts %}{% set p = item.p %}
-  <article class="card post {{ 'staff' if p.role == 'admin' }}" id="post-{{ p.id }}">
+  <article class="card post {{ 'staff' if staff_label(p.role) }}" id="post-{{ p.id }}">
     <div class="post-head">
-      <strong>{{ p.first_name }} {{ p.last_name }}</strong>
-      {% if p.role == 'admin' %}<span class="pill green">Instructor</span>{% endif %}
+      {{ avatar(p, "sm") }} <strong>{{ p.first_name }} {{ p.last_name }}</strong>
+      {% if staff_label(p.role) %}<span class="pill green">{{ staff_label(p.role) }}</span>{% endif %}
       <span class="small muted">{{ p.created_at|localtime('%d %b %Y, %H:%M') }}</span>
-      {% if p.user_id == g.user.id or g.user.role == 'admin' %}
+      {% if p.user_id == g.user.id or moderator %}
         <form class="inline" method="post" action="{{ url_for('forum.delete_post', slug=course.slug, post_id=p.id) }}"
               data-confirm="{{ 'Delete this whole discussion?' if p.id == first_post_id else 'Delete this reply?' }}">{{ csrf() }}
           <button class="link-btn small">delete</button></form>
@@ -33,7 +33,7 @@
 {% endfor %}
 </div>
 
-{% if thread.is_locked and g.user.role != 'admin' %}
+{% if thread.is_locked and not moderator %}
   <p class="muted">This discussion is locked, so no new replies can be added.</p>
 {% else %}
   <form class="form card" method="post" action="{{ url_for('forum.reply', slug=course.slug, thread_id=thread.id) }}">{{ csrf() }}

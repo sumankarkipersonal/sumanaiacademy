@@ -4,6 +4,9 @@
 <div class="container grid-2">
   <div class="stack">
     <h1>About Suman Karki</h1>
+    {% if site.about_video %}{% set about_embed = embed_url(site.about_video) %}{% if about_embed %}
+      <div class="video"><iframe src="{{ about_embed }}" title="Meet {{ config.INSTRUCTOR_NAME }}" allow="fullscreen; picture-in-picture" loading="lazy"></iframe></div>
+    {% endif %}{% endif %}
     {% for para in content.ABOUT_BIO %}<p>{{ para }}</p>{% endfor %}
     <h2>My teaching philosophy</h2>
     <div class="grid">
@@ -13,11 +16,15 @@
     </div>
   </div>
   <aside class="stack">
-    {# Add a professional photo at static/img/suman.jpg and it will show here. #}
+    {% if site.photo %}<img class="instructor-photo" src="{{ site.photo }}" alt="{{ config.INSTRUCTOR_NAME }}">{% endif %}
     <div class="card">
       <h3>Credentials &amp; experience</h3>
       <ul class="checklist">{% for c in content.CREDENTIALS %}<li>{{ c }}</li>{% endfor %}</ul>
     </div>
+    {% if site.research %}
+      <div class="card"><h3>Research &amp; publications</h3>
+        <ul>{% for title, url in site.research %}<li><a href="{{ url }}" rel="noopener" target="_blank">{{ title }}</a></li>{% endfor %}</ul></div>
+    {% endif %}
     {% if social %}
       <div class="card">
         <h3>Find me online</h3>

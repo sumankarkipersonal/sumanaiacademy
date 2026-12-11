@@ -1,0 +1,30 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block admin %}
+<div class="stack" style="width:min(760px,100%)">
+  <p class="small"><a href="{{ url_for('shop.admin_bundles') }}">← Bundles</a></p>
+  <h1>{{ 'Edit bundle' if bundle else 'New bundle' }}</h1>
+  <form class="form card" method="post" novalidate>{{ csrf() }}
+    <div class="row">{{ field("title", "Name", form, errors, attrs='maxlength="200"') }}
+      {{ field("price", "Bundle price (" ~ config.CURRENCY ~ ")", form, errors, attrs='inputmode="decimal"') }}</div>
+    {{ field("slug", "Web address (optional)", form, errors, required=false) }}
+    {{ field("summary", "One-line summary", form, errors, required=false, attrs='maxlength="300"') }}
+    {{ field("description", "Description (Markdown)", form, errors, type="textarea", required=false) }}
+    <fieldset><legend><strong>Courses in the bundle</strong> (at least two)</legend>
+      {% if errors.get('items') %}<div class="field-error">{{ errors['items'] }}</div>{% endif %}
+      {% for c in courses %}
+        <div class="row" style="align-items:center">
+          <label class="option"><input type="checkbox" name="course_{{ c.id }}" value="1" {{ 'checked' if c.id in chosen }}>
+            {{ c.title }} <span class="small muted">({{ 'self-paced, ' ~ (c.price_pence|money) if c.course_type == 'self_paced' else 'live cohort' }})</span></label>
+          {% if c.course_type == 'cohort' %}
+            <select name="cohort_{{ c.id }}" aria-label="Cohort of {{ c.title }}"><option value="">Which cohort?</option>
+              {% for ch in cohorts if ch.course_id == c.id %}<option value="{{ ch.id }}" {{ 'selected' if chosen.get(c.id) == ch.id }}>{{ ch.name }} ({{ ch.price_pence|money }})</option>{% endfor %}</select>
+          {% else %}<div></div>{% endif %}
+        </div>
+      {% endfor %}
+    </fieldset>
+    <label class="option"><input type="checkbox" name="is_published" value="1" {{ 'checked' if form.get('is_published') }}> Published</label>
+    <div><button class="btn">Save bundle</button></div>
+  </form>
+</div>
+{% endblock %}

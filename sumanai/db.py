@@ -88,6 +88,29 @@ def query(sql: str, params=(), one: bool = False):
     return (rows[0] if rows else None) if one else rows
 
 
+SQLITE_INT_MIN, SQLITE_INT_MAX = -(2 ** 63), 2 ** 63 - 1
+
+
+def sql_int(value) -> int:
+    """int() for request values that reach SQLite: also rejects numbers outside SQLite's
+    64-bit range (which would otherwise raise OverflowError deep inside a query).
+    Raises ValueError, so `request.args.get(key, type=sql_int)` returns the default."""
+    number = int(value)
+    if not SQLITE_INT_MIN <= number <= SQLITE_INT_MAX:
+        raise ValueError(f"{value!r} is out of range")
+    return number
+
+
+MAX_PAGE = 10_000
+
+
+def page_arg(name: str = "page") -> int:
+    """The ?page= number for paginated lists, clamped to 1..MAX_PAGE (so OFFSET arithmetic
+    can't overflow and junk values show the first page)."""
+    from flask import request
+    return min(max(request.args.get(name, 1, type=sql_int), 1), MAX_PAGE)
+
+
 def execute(sql: str, params=()) -> int:
     """Run a write statement and return lastrowid."""
     cur = get_db().execute(sql, params)

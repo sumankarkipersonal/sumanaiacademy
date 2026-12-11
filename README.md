@@ -6,8 +6,12 @@ plus small live cohorts on Zoom.
 **Stack:** Python 3.11+ · Flask 3 · SQLite with numbered migrations (portable to PostgreSQL) ·
 server-rendered Jinja · plain CSS/JS · Stripe Checkout and Zoom over their REST APIs (no SDKs) · SMTP email.
 
-**Status:** Phases 1–4 are complete: MVP; LMS & automation; community, analytics & coupons; and
-performance, marketing integrations, gamification, affiliates and an installable app. 78 automated tests.
+**Status:** Phases 1–6 are complete, followed by a security, quality and UX audit (see [CHANGELOG.md](CHANGELOG.md)).
+232 automated tests.
+
+**Documentation:** [audit report](docs/SOFTWARE_AUDIT_REPORT.md) · [security report](docs/SECURITY_AUDIT_REPORT.md) ·
+[QA report](docs/QA_TEST_REPORT.md) · [codebase structure](docs/CODEBASE_STRUCTURE.md) ·
+[production deployment guide](docs/PRODUCTION_DEPLOYMENT_GUIDE.md)
 
 ## Features
 
@@ -160,7 +164,54 @@ What changed:
 
 Regression tests check that query counts stay flat as courses and classes grow.
 
+### Phase 5: completing the brief
+- **Staff roles**: super admin, instructor, teaching assistant (limited to assigned courses), content manager and
+  support. Every admin page maps to a permission (`permissions.py`); new pages are admin-only until opened up.
+  Staff manage and **preview** courses but never take part as learners: only student accounts buy, enroll,
+  record progress or earn certificates (see [docs/ROLE_PERMISSION_MATRIX.md](docs/ROLE_PERMISSION_MATRIX.md)).
+- **Student directory**: search and filters, a full profile per student (courses, progress, quizzes, assignments,
+  attendance, orders, certificates, login history, activity timeline, time spent), private staff notes, role changes.
+- **Account self-service**: change password, change email (confirmed by a link to the new address), profile photo,
+  country, interests and bio.
+- **Logo & branding** (Admin → Logo & branding): upload, preview, replace or remove the site logo (SVG/PNG/JPG/WebP) and the browser icon; brand colours from the Logo Design Plan.
+- **Site settings & CMS**: site name, instructor photo, currency, time zone, social links, About video and research
+  links, GA4 ID, All-Access prices; an integrations status page (secrets stay in `.env`); editable pages, including
+  Privacy, Terms and Cookie templates; editable email templates with preview.
+- **Sales**: PayPal alongside Stripe (students choose), refunds through the gateway API, course bundles, the All-Access
+  subscription (Stripe recurring billing; webhooks renew and end it), paid certificates, cohort-specific coupons,
+  free and paid **events** (webinars, Q&As, workshops, bootcamps) with .ics files and reminders.
+- **Waitlists**: join when a cohort is full (or set to "Waitlist only"); `run-jobs` emails the next in line when seats
+  free up. "Notify me" for courses without dates; creating a cohort emails them.
+- **Reviews & testimonials**: star ratings from enrolled students (optional moderation), testimonials managed in admin,
+  course and event JSON-LD, Open Graph tags, course thumbnails and SEO fields, `sitemap.xml` and `robots.txt`.
+- **Content**: drip release by days-after-enrollment or a fixed date (chapters and lessons), lesson resources,
+  self-hosted video streaming (range requests), Vimeo private links and Wistia, drag-and-drop reordering, timed quizzes
+  (server-enforced), fill-in-the-blank questions, quizzes inside lessons, editor image uploads.
+- **Grading**: rubrics, feedback files, filters by cohort/student/assignment, ZIP download, quiz attempt review and
+  score overrides with a note to the student.
+- **Live teaching**: a month calendar, attendance (manual or imported from Zoom's participant report), uploaded
+  recordings with a publish switch, a host "Start meeting" link.
+- **Growth**: lead magnets (email-gated downloads), email sequences for subscribers and new students, newsletter
+  segments, new-course alerts matched to students' interests, pop-up site notices.
+- **Analytics**: time spent learning, live attendance rates, students by country, revenue by product type.
+
+### Phase 6: coaching bookings and finishing touches
+- **1-on-1 coaching & small-group bookings** (`/coaching`): the instructor creates offerings (length, price, seats)
+  and publishes availability: a time window on chosen days is split into bookable slots (overlaps are skipped).
+  Students pick a time, say what they'd like to cover and pay through the normal checkout (free sessions book at once).
+  They get a confirmation email, a calendar file, reminders 24 h and 1 h before, a Zoom link (created automatically when
+  Zoom is set up) and a **My bookings** page. Students can cancel up to 24 hours before (paid bookings are flagged for a
+  refund in Orders); the instructor can cancel a slot, which emails everyone booked. Booked sessions appear on the admin
+  calendar, and coaching revenue on the analytics page.
+- **Image upload in the editors** (lessons, assignments, instructor blog, student blog): the image is inserted at the
+  cursor as Markdown.
+- **Course thumbnails** on the catalog, homepage and My Courses (a branded placeholder when none is uploaded).
+- **Catalog sorting**: A–Z, newest, price (low/high), starting soonest, skill level.
+- **My progress** now shows time spent learning (total, last 7 days, per course) and live-class attendance.
+
 ### Background jobs (`flask run-jobs`)
+- Phase 5–6 add: event and coaching reminders (24 h and 1 h), waitlist seat alerts, drip-unlock notifications, email sequences,
+  new-course interest alerts and All-Access expiry.
 - Live-class reminders **24 hours, 1 hour and 10 minutes** before each session, in each student's time zone. Never sent twice; if the job was down, stale reminders are skipped.
 - Assignment deadline alerts 24 hours before each student's due date (fixed or enrollment-relative), sent once.
 - Abandoned-checkout reminders; affiliate commission approval after the refund window.
@@ -193,8 +244,14 @@ Payments run in **test mode** by default (the checkout page has a "Simulate succ
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q   # 78 tests
+python -m pytest -q          # 232 tests
+ruff check sumanai tests     # lint (config in pyproject.toml)
+bandit -q -r sumanai -lll    # security lint
+pip-audit -r requirements.txt
 ```
+
+The same checks run in CI (`.github/workflows/ci.yml`). `tests/test_hardening.py` checks every admin URL against
+every role, plus login lockout, session revocation, the audit log and the admin/student separation.
 
 The tests cover: auth and CSRF; checkout for both course types; the capacity race; webhook signatures; time zones; the
 Phase 1 → 2 and Phase 2 → 3 database upgrades; the course player and access rules; quiz grading and attempt limits; assignment lateness
@@ -207,8 +264,11 @@ abandoned-checkout reminders; and the PWA files.
 
 ## Production setup
 
-1. **Server:** `gunicorn -w 3 "sumanai:create_app()"` behind HTTPS (nginx/Caddy). Set `SECRET_KEY`, `SITE_URL` and
-   `SESSION_COOKIE_SECURE=true`. Let the proxy gzip/brotli-compress text responses. The installable app (service worker)
+The full procedure (systemd, nginx, backups, monitoring, rollback) is in
+[docs/PRODUCTION_DEPLOYMENT_GUIDE.md](docs/PRODUCTION_DEPLOYMENT_GUIDE.md). In short:
+
+1. **Server:** `gunicorn -w 3 "sumanai:create_app()"` behind HTTPS (nginx/Caddy). Set `APP_ENV=production`, a strong `SECRET_KEY`,
+   `SITE_URL`, `SESSION_COOKIE_SECURE=true` and `TRUST_PROXY_HOPS=1` (behind nginx). Let the proxy gzip/brotli-compress text responses. The installable app (service worker)
    needs HTTPS.
 2. **Database:** run `flask --app sumanai init-db` on every deploy; it applies only new migrations.
 3. **Cron:** `*/5 * * * * cd /srv/sumanai && .venv/bin/flask --app sumanai run-jobs`
@@ -262,6 +322,7 @@ tests/
 - **Possible next steps:**
   - PostgreSQL + Redis, when one server is no longer enough. The data layer is small, and the TTL cache has a Redis-shaped interface.
   - native mobile apps, only if the installable web app proves too limited
-- **Not yet built** (in the brief, outside Phases 1–4): drip content, refunds through the Stripe API, 1-on-1 coaching
-  bookings, waitlists, live attendance tracking, an admin student directory with notes, staff roles (TA/moderator),
-  editable email templates, a rich-text (WYSIWYG) editor instead of Markdown, profile photos and email change.
+- **Deliberately not built**: a React front end, PostgreSQL/Celery/Redis and native iOS/Android apps (the installable
+  web app covers phones). Lesson and blog text stays Markdown (with image upload) rather than a WYSIWYG editor.
+- **Before launch**: have the Privacy/Terms/Cookie templates reviewed for your business; set All-Access prices only after
+  the Stripe webhook is configured (`checkout.session.completed`, `invoice.paid`, `customer.subscription.deleted`).

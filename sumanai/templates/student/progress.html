@@ -1,8 +1,6 @@
-{% extends "base.html" %}
+{% extends "student/_layout.html" %}
 {% block title %}My progress · {{ config.SITE_NAME }}{% endblock %}
-{% block content %}
-<div class="container stack">
-  <p class="small"><a href="{{ url_for('student.dashboard') }}">← My Courses</a></p>
+{% block account %}
   <h1>My progress</h1>
   <div class="stats">
     <div class="card stat"><div class="small muted">Courses</div><div class="n">{{ summary.enrolled }}</div>
@@ -12,6 +10,10 @@
       <div class="small muted">best attempt per quiz</div></div>
     <div class="card stat"><div class="small muted">Average assignment grade</div><div class="n">{{ summary.grade_avg ~ '%' if summary.grade_avg is not none else '—' }}</div>
       <div class="small muted">{{ summary.on_time }} on time · {{ summary.late }} late</div></div>
+    <div class="card stat"><div class="small muted">Time spent learning</div><div class="n">{{ (summary.time_total / 3600)|round(1) }}h</div>
+      <div class="small muted">{{ (summary.time_week / 60)|round|int }} min in the last 7 days</div></div>
+    <div class="card stat"><div class="small muted">Live class attendance</div><div class="n">{{ summary.attendance_rate ~ '%' if summary.attendance_rate is not none else '—' }}</div>
+      <div class="small muted">{% if summary.sessions_marked %}{{ summary.attended }} of {{ summary.sessions_marked }} sessions{% else %}not recorded yet{% endif %}</div></div>
     <div class="card stat"><div class="small muted">Certificates</div><div class="n">{{ summary.certificates }}</div></div>
     <div class="card stat"><div class="small muted">Community</div><div class="n">{{ summary.forum_posts }}</div>
       <div class="small muted">forum posts · {{ summary.blog_posts }} published blog post{{ 's' if summary.blog_posts != 1 }}</div></div>
@@ -37,6 +39,33 @@
 
   <div class="grid-2 even">
     <section>
+      <h2>Time spent learning</h2>
+      <p class="small muted">Counted while a lesson is open on your screen.</p>
+      <div class="week-bars" role="img" aria-label="Minutes learned on each of the last 7 days">
+        {% for d in last7 %}<div class="week-bar"><span class="small">{{ d.minutes }}</span>
+          <div class="bar-track"><div class="bar-fill" style="height: {{ (d.minutes * 100 / last7_max)|round|int }}%"></div></div>
+          <span class="small muted">{{ d.label }}</span></div>{% endfor %}
+      </div>
+      {% for t in time_by_course %}
+        <div class="hbar"><span class="small"><a href="{{ url_for('learn.overview', slug=t.slug) }}">{{ t.title }}</a></span>
+          <span class="track"><span style="width: {{ t.secs * 100 / time_by_course[0].secs }}%"></span></span>
+          <strong class="small">{{ (t.secs / 3600)|round(1) }}h</strong></div>
+      {% else %}<p class="muted small">Open a lesson to start tracking your learning time.</p>{% endfor %}
+    </section>
+    <section>
+      <h2>Live sessions attended</h2>
+      {% if attendance %}
+        <div class="table-wrap"><table><tbody>{% for a in attendance %}
+          <tr><td>{{ a.title }}<br><span class="small muted">{{ a.cohort_name }}</span></td>
+            <td class="small">{{ a.starts_at|localtime('%d %b %Y') }}</td>
+            <td><span class="pill {{ 'green' if a.status == 'present' else ('amber' if a.status == 'late' else 'grey') }}">{{ {'present': 'Attended', 'late': 'Joined late', 'absent': 'Missed'}[a.status] }}</span></td></tr>
+        {% endfor %}</tbody></table></div>
+      {% else %}<p class="muted small">Your attendance appears here once your instructor records it.</p>{% endif %}
+    </section>
+  </div>
+
+  <div class="grid-2 even">
+    <section>
       <h2>Quiz performance</h2>
       {% for q in quizzes %}
         <div class="hbar"><span class="small"><a href="{{ url_for('learn.quiz', slug=q.slug, quiz_id=q.id) }}">{{ q.title }}</a><br><span class="muted">{{ q.course_title }} · {{ q.attempts }} attempt{{ 's' if q.attempts != 1 }}</span></span>
@@ -58,5 +87,4 @@
       </table></div>
     </section>
   </div>
-</div>
 {% endblock %}

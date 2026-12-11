@@ -2,12 +2,12 @@
 instructor moderation (pin, lock, delete) and reply notifications."""
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
-from .db import execute, query, transaction
+from .db import execute, query, sql_int, transaction
 from .gamification import award_badges
 from .learn import _player_context
 from .lms import can_access_course, render_markdown
 from .notifications import admin_ids, notify
-from .security import login_required
+from .security import can_teach, login_required
 from .timeutil import utcnow_iso
 
 bp = Blueprint("forum", __name__, url_prefix="/learn/<slug>/forum")
@@ -21,6 +21,7 @@ def _course(slug):
         abort(404)
     if not can_access_course(g.user, course["id"]):
         abort(403)
+    g.forum_course_id = course["id"]
     return course
 
 
@@ -37,15 +38,17 @@ def _course_lessons(course_id):
                  "ORDER BY c.position, c.id, l.position, l.id", (course_id,))
 
 
-def _is_admin():
-    return g.user["role"] == "admin"
+def _is_admin(course=None):
+    """Course staff (instructor/admin, or a TA assigned to this course) moderate the forum."""
+    course_id = course["id"] if course else g.get("forum_course_id")
+    return course_id is not None and can_teach(g.user, course_id)
 
 
 @bp.get("/")
 @login_required
 def index(slug):
     course = _course(slug)
-    return _render_index(course, request.args.get("lesson", type=int), request.args.get("q", "").strip())
+    return _render_index(course, request.args.get("lesson", type=sql_int), request.args.get("q", "").strip())
 
 
 def _render_index(course, lesson_id, q, form=None, errors=None):
@@ -72,7 +75,7 @@ def new_thread(slug):
     course = _course(slug)
     f = request.form
     title, body = f.get("title", "").strip(), f.get("body", "").strip()
-    lesson_id = f.get("lesson_id", type=int)
+    lesson_id = f.get("lesson_id", type=sql_int)
     if lesson_id and lesson_id not in {l["id"] for l in _course_lessons(course["id"])}:
         lesson_id = None
     errors = {}
@@ -102,10 +105,10 @@ def new_thread(slug):
 def thread(slug, thread_id):
     course = _course(slug)
     t = _thread(course, thread_id)
-    posts = query("SELECT p.*, u.first_name, u.last_name, u.role FROM forum_posts p JOIN users u ON u.id = p.user_id "
+    posts = query("SELECT p.*, u.first_name, u.last_name, u.role, u.avatar FROM forum_posts p JOIN users u ON u.id = p.user_id "
                   "WHERE p.thread_id = ? ORDER BY p.id", (thread_id,))
     rendered = [{"p": p, "html": render_markdown(p["body"])} for p in posts]
-    return render_template("forum/thread.html", thread=t, posts=rendered, forum_page=True,
+    return render_template("forum/thread.html", thread=t, posts=rendered, forum_page=True, moderator=_is_admin(course),
                            first_post_id=posts[0]["id"] if posts else None, **_player_context(course))
 
 
@@ -165,9 +168,9 @@ def delete_post(slug, post_id):
 @bp.post("/<int:thread_id>/<any(pin, lock):action>")
 @login_required
 def moderate(slug, thread_id, action):
-    if not _is_admin():
-        abort(403)
     course = _course(slug)
+    if not _is_admin(course):
+        abort(403)
     t = _thread(course, thread_id)
     column = "is_pinned" if action == "pin" else "is_locked"
     execute(f"UPDATE forum_threads SET {column} = 1 - {column} WHERE id = ?", (t["id"],))

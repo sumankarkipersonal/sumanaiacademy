@@ -3,13 +3,13 @@
 {% block title %}{{ post.title }} · {{ config.SITE_NAME }}{% endblock %}
 {% block meta_description %}{{ post.excerpt }}{% endblock %}
 {% macro comment_item(c, reply_to=none) %}
-  <article class="post {{ 'staff' if c.role == 'admin' }}" id="comment-{{ c.id }}">
+  <article class="post {{ 'staff' if staff_label(c.role) }}" id="comment-{{ c.id }}">
     <div class="post-head">
       <strong>{{ c.first_name }} {{ c.last_name }}</strong>
-      {% if c.role == 'admin' %}<span class="pill green">Instructor</span>{% elif c.user_id == post.author_id %}<span class="pill">Author</span>{% endif %}
+      {% if staff_label(c.role) %}<span class="pill green">{{ staff_label(c.role) }}</span>{% elif c.user_id == post.author_id %}<span class="pill">Author</span>{% endif %}
       <span class="small muted">{{ c.created_at|localtime('%d %b %Y, %H:%M') }}</span>
       {% if c.status == 'pending' %}<span class="pill amber">Awaiting approval</span>{% endif %}
-      {% if g.user and (g.user.id == c.user_id or g.user.role == 'admin') %}
+      {% if g.user and (g.user.id == c.user_id or can('community')) %}
         <form class="inline" method="post" action="{{ url_for('blog.delete_comment', comment_id=c.id) }}" data-confirm="Delete this comment?">{{ csrf() }}
           <button class="link-btn small">delete</button></form>{% endif %}
     </div>
@@ -30,7 +30,7 @@
     <p class="small"><a href="{{ url_for('blog.index') }}">← All posts</a></p>
     {% if post.status != 'published' %}<div class="flash warning">{{ {'draft': 'Draft', 'pending': 'Pending review', 'rejected': 'Changes requested'}[post.status] }}: not visible to the public yet.</div>{% endif %}
     <h1>{{ post.title }}</h1>
-    <p class="post-meta">By {{ post.first_name }} {{ post.last_name }}{% if post.author_role == 'student' %} <span class="pill grey">Student</span>{% elif post.author_role == 'admin' %} <span class="pill grey">Instructor</span>{% endif %}
+    <p class="post-meta">By {{ post.first_name }} {{ post.last_name }}{% if post.author_role == 'student' %} <span class="pill grey">Student</span>{% elif staff_label(post.author_role) %} <span class="pill grey">{{ staff_label(post.author_role) }}</span>{% endif %}
       {% if post.published_at %} · {{ post.published_at|localtime('%d %b %Y') }}{% endif %}
       {% if post.category %} · <a href="{{ url_for('blog.index', category=post.category) }}">{{ post.category }}</a>{% endif %}</p>
     {{ body }}

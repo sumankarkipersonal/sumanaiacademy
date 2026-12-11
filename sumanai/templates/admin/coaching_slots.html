@@ -1,0 +1,48 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <p class="small"><a href="{{ url_for('coaching.admin_index') }}">← Coaching</a></p>
+  <h1>Availability: {{ o.title }}</h1>
+  <p class="muted">{{ o.duration_minutes }} minutes · {{ o.price_pence|money }} · {{ '1-on-1' if o.capacity == 1 else 'up to ' ~ o.capacity ~ ' students' }}.
+    Times are in {{ tz_name }}; students see them in their own time zone.</p>
+
+  <form class="form card" method="post" style="max-width:720px">{{ csrf() }}
+    <h2 class="m-0">Add availability</h2>
+    <p class="small muted m-0">Each window is split into {{ o.duration_minutes }}-minute slots. Times that overlap existing availability are skipped.</p>
+    <div class="row">
+      <div><label for="first_day">From</label><input id="first_day" type="date" name="first_day" min="{{ today }}" value="{{ today }}" required></div>
+      <div><label for="last_day">Until (optional)</label><input id="last_day" type="date" name="last_day" min="{{ today }}"></div>
+    </div>
+    <fieldset><legend class="small">On these days (when repeating)</legend>
+      <div class="chips">{% for d in weekdays %}<label class="chip"><input type="checkbox" name="weekdays" value="{{ loop.index0 }}"> {{ d }}</label>{% endfor %}</div></fieldset>
+    <div class="row">
+      <div><label for="start_time">Window starts</label><input id="start_time" type="time" name="start_time" value="18:00" required></div>
+      <div><label for="end_time">Window ends</label><input id="end_time" type="time" name="end_time" value="20:00" required></div>
+    </div>
+    <div><label for="buffer">Break between slots (minutes)</label><input id="buffer" type="number" name="buffer" min="0" max="120" value="0" style="max-width:8rem"></div>
+    <div><button class="btn btn-sm">Add slots</button></div>
+  </form>
+
+  <section><h2>Upcoming slots ({{ slots|length }})</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>When</th><th>Booked</th><th>Zoom link</th><th></th></tr></thead>
+      <tbody>{% for s in slots %}
+        <tr class="{{ 'is-cancelled' if s.status == 'cancelled' }}">
+          <td class="small">{{ s.starts_at|localtime }}</td>
+          <td>{% if s.status == 'cancelled' %}<span class="pill grey">cancelled</span>
+            {% elif s.taken %}<span class="pill green">{{ s.taken }}/{{ o.capacity }}</span> <span class="small">{{ s.who }}</span>
+            {% else %}<span class="small muted">open</span>{% endif %}</td>
+          <td>{% if s.status != 'cancelled' %}
+            <form class="inline" method="post" action="{{ url_for('coaching.admin_slot_action', slot_id=s.id, action='link') }}">{{ csrf() }}
+              <input type="url" name="zoom_url" value="{{ s.zoom_url }}" placeholder="auto when booked" aria-label="Zoom link" style="max-width:220px">
+              <button class="link-btn small">save</button></form>{% endif %}</td>
+          <td class="small">{% if s.status != 'cancelled' %}
+            {% if s.taken %}<form class="inline" method="post" action="{{ url_for('coaching.admin_slot_action', slot_id=s.id, action='cancel') }}" data-confirm="Cancel this session? Booked students are emailed and paid bookings are flagged for refund.">{{ csrf() }}
+              <input type="hidden" name="reason" value=""><button class="link-btn">cancel &amp; notify</button></form>
+            {% else %}<form class="inline" method="post" action="{{ url_for('coaching.admin_slot_action', slot_id=s.id, action='delete') }}" data-confirm="Remove this coaching slot?">{{ csrf() }}<button class="link-btn">remove</button></form>{% endif %}
+          {% endif %}</td></tr>
+      {% else %}<tr><td colspan="4" class="muted">No upcoming slots. Add some availability above.</td></tr>{% endfor %}</tbody>
+    </table></div></section>
+</div>
+{% endblock %}

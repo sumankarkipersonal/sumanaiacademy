@@ -4,25 +4,25 @@
 <div class="stack">
   <p class="small"><a href="{{ url_for('affiliates.admin_list') }}">← Affiliates</a></p>
   <h1>{{ aff.first_name }} {{ aff.last_name }} <span class="pill {{ {'approved': 'green', 'pending': 'amber', 'suspended': 'red'}.get(aff.status, 'grey') }}">{{ aff.status }}</span></h1>
-  <p class="muted" style="margin:0">{{ aff.email }} · code <code>{{ aff.code }}</code> · applied {{ aff.created_at|localtime('%d %b %Y') }}</p>
+  <p class="muted m-0">{{ aff.email }} · code <code>{{ aff.code }}</code> · applied {{ aff.created_at|localtime('%d %b %Y') }}</p>
 
   <div class="grid-2 even">
     <div class="card stack">
-      <h3 style="margin:0">Application</h3>
-      {% if aff.website %}<p style="margin:0"><strong>Website:</strong> {{ aff.website }}</p>{% endif %}
+      <h3 class="m-0">Application</h3>
+      {% if aff.website %}<p class="m-0"><strong>Website:</strong> {{ aff.website }}</p>{% endif %}
       <p style="margin:0; white-space: pre-line"><strong>Plan:</strong> {{ aff.pitch }}</p>
-      <p style="margin:0"><strong>Payout details:</strong> {{ aff.payout_details or '—' }}</p>
-      <form class="actions" method="post" style="margin:0">{{ csrf() }}
+      <p class="m-0"><strong>Payout details:</strong> {{ aff.payout_details or '—' }}</p>
+      <form class="actions m-0" method="post">{{ csrf() }}
         {% if aff.status != 'approved' %}<button class="btn btn-success btn-sm" name="action" value="approve">Approve</button>{% endif %}
         {% if aff.status == 'pending' %}<button class="btn btn-ghost btn-sm" name="action" value="reject">Reject</button>{% endif %}
         {% if aff.status == 'approved' %}<button class="btn btn-danger btn-sm" name="action" value="suspend">Suspend</button>{% endif %}
       </form>
     </div>
     <div class="card stack">
-      <h3 style="margin:0">Earnings</h3>
-      <p style="margin:0">{{ stats.clicks }} clicks · {{ stats.sales }} sales ({{ stats.revenue|cash }}) ·
+      <h3 class="m-0">Earnings</h3>
+      <p class="m-0">{{ stats.clicks }} clicks · {{ stats.sales }} sales ({{ stats.revenue|cash }}) ·
         {{ stats.conversion ~ '% conversion' if stats.conversion is not none else 'no clicks yet' }}</p>
-      <p style="margin:0">Pending {{ stats.pending|cash }} · <strong>To pay {{ stats.approved|cash }}</strong> · Paid {{ stats.paid|cash }}</p>
+      <p class="m-0">Pending {{ stats.pending|cash }} · <strong>To pay {{ stats.approved|cash }}</strong> · Paid {{ stats.paid|cash }}</p>
       <form method="post" data-confirm="Record that you've paid {{ stats.approved|cash }} to this affiliate?">{{ csrf() }}
         <button class="btn btn-sm" name="action" value="payout" {{ 'disabled' if not stats.approved }}>Mark {{ stats.approved|cash }} as paid</button></form>
       <form class="actions" method="post" style="margin:0; align-items:end">{{ csrf() }}

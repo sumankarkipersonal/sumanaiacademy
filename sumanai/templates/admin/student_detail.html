@@ -1,0 +1,109 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf, avatar %}
+{% block admin %}
+<div class="stack">
+  <p class="small"><a href="{{ url_for('students.index') }}">← Students</a></p>
+  <div class="actions" style="margin:0; align-items:center">
+    {{ avatar(u, "lg") }}
+    <div><h1 class="m-0">{{ u.first_name }} {{ u.last_name }}</h1>
+      <p class="muted m-0">{{ u.email }} · {{ role_labels[u.role] }} · {{ u.timezone }}{% if u.country %} · {{ u.country }}{% endif %}
+        · joined {{ u.created_at|localtime('%d %b %Y') }}</p></div>
+  </div>
+  {% if u.bio or u.interests %}<p class="small">{% if u.interests %}<strong>Interests:</strong> {{ u.interests }}{% endif %}{% if u.bio %}<br>{{ u.bio }}{% endif %}</p>{% endif %}
+
+  <div class="stats">
+    <div class="card stat"><div class="small muted">Active courses</div><div class="n">{{ enrollments|selectattr('status', 'equalto', 'active')|list|length }}</div></div>
+    <div class="card stat"><div class="small muted">Time learning</div><div class="n">{{ (time_spent / 3600)|round(1) }}h</div></div>
+    <div class="card stat"><div class="small muted">Live attendance</div><div class="n">{{ attendance_rate ~ '%' if attendance_rate is not none else '—' }}</div></div>
+    <div class="card stat"><div class="small muted">Certificates</div><div class="n">{{ certs|length }}</div></div>
+  </div>
+
+  <section><h2>Courses</h2>
+    <div class="table-wrap"><table><thead><tr><th>Course</th><th>Status</th><th>Source</th><th>Progress</th><th>Since</th></tr></thead><tbody>
+      {% for e in enrollments %}{% set done, total, pct = progress[e.course_id] %}
+        <tr><td>{% if can('content') %}<a href="{{ url_for('admin.course_manage', course_id=e.course_id) }}">{{ e.title }}</a>{% else %}{{ e.title }}{% endif %}{% if e.cohort_name %}<br><span class="small muted">{{ e.cohort_name }}</span>{% endif %}</td>
+          <td><span class="pill {{ 'green' if e.status == 'active' else 'grey' }}">{{ e.status }}</span></td><td class="small">{{ e.source }}</td>
+          <td>{% if total %}<div class="progress"><span style="width: {{ pct }}%"></span></div><span class="small">{{ done }}/{{ total }} lessons</span>{% else %}—{% endif %}</td>
+          <td class="small">{{ e.created_at|localtime('%d %b %Y') }}</td></tr>
+      {% else %}<tr><td colspan="5" class="muted">Not enrolled in anything.</td></tr>{% endfor %}</tbody></table></div></section>
+
+  <div class="grid-2 even">
+    <section><h2>Quizzes</h2>
+      <div class="table-wrap"><table><tbody>{% for a in quizzes %}
+        <tr><td>{% if can('grading') %}<a href="{{ url_for('grading_tools.attempt_detail', attempt_id=a.id) }}">{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}<br><span class="small muted">{{ a.course_title }}</span></td>
+          <td>{{ a.score }}/{{ a.max_score }} <span class="pill {{ 'green' if a.passed else 'amber' }}">{{ 'pass' if a.passed else 'not yet' }}</span></td>
+          <td class="small">{{ a.created_at|localtime('%d %b') }}</td></tr>
+      {% else %}<tr><td class="muted">No attempts.</td></tr>{% endfor %}</tbody></table></div></section>
+    <section><h2>Assignments</h2>
+      <div class="table-wrap"><table><tbody>{% for s in subs %}
+        <tr><td>{% if can('grading') %}<a href="{{ url_for('admin_lms.grade_submission', submission_id=s.id) }}">{{ s.title }}</a>{% else %}{{ s.title }}{% endif %}<br><span class="small muted">{{ s.course_title }}</span></td>
+          <td>{{ (s.grade ~ '/' ~ s.max_points) if s.grade is not none else 'to grade' }}{% if s.is_late %} <span class="pill amber">late</span>{% endif %}</td>
+          <td class="small">{{ s.submitted_at|localtime('%d %b') }}</td></tr>
+      {% else %}<tr><td class="muted">No submissions.</td></tr>{% endfor %}</tbody></table></div></section>
+  </div>
+
+  {% if attendance %}<section><h2>Live class attendance</h2>
+    <div class="table-wrap"><table><tbody>{% for a in attendance %}
+      <tr><td>{{ a.title }}<br><span class="small muted">{{ a.cohort_name }}</span></td><td class="small">{{ a.starts_at|localtime('%d %b %Y') }}</td>
+        <td><span class="pill {{ 'green' if a.status == 'present' else ('amber' if a.status == 'late' else 'grey') }}">{{ a.status }}</span>{% if a.minutes %} <span class="small muted">{{ a.minutes }} min</span>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div></section>{% endif %}
+
+  {% if orders %}<section><h2>Orders</h2>
+    <div class="table-wrap"><table><tbody>{% for o in orders %}
+      <tr><td>#{{ o.id }} · {{ o.kind }}</td><td>{{ o.amount_pence|cash }}</td><td><span class="pill grey">{{ o.status }}</span></td><td class="small">{{ o.created_at|localtime('%d %b %Y') }}</td></tr>
+    {% endfor %}</tbody></table></div></section>{% endif %}
+
+  {% if certs %}<section><h2>Certificates</h2><ul>{% for c in certs %}
+    <li><a href="{{ url_for('certificates.view', code=c.code) }}">{{ c.title }}</a> <span class="small muted">{{ c.issued_at|localtime('%d %b %Y') if c.issued_at else '' }}</span></li>{% endfor %}</ul></section>{% endif %}
+
+  <section id="notes"><h2>Private notes</h2>
+    <form class="form card" method="post" action="{{ url_for('students.add_note', user_id=u.id) }}">{{ csrf() }}
+      <label for="note-body">Add a note (only staff see these)</label><textarea id="note-body" name="body" required style="min-height:70px"></textarea>
+      <div><button class="btn btn-sm">Add note</button></div></form>
+    {% for n in notes %}<div class="card"><p style="margin:0; white-space:pre-wrap">{{ n.body }}</p>
+      <p class="small muted" style="margin:.4rem 0 0">{{ n.author or 'Staff' }} · {{ n.created_at|localtime('%d %b %Y %H:%M') }}
+        {% if n.author_id == g.user.id or g.user.role == 'admin' %}· <form class="inline" method="post" action="{{ url_for('students.delete_note', note_id=n.id) }}" data-confirm="Delete this note?">{{ csrf() }}<button class="link-btn small">delete</button></form>{% endif %}</p></div>
+    {% endfor %}</section>
+
+  <div class="grid-2 even">
+    <section><h2>Recent activity</h2><ul class="small">{% for a in activity %}
+      <li><span class="muted">{{ a.at|localtime('%d %b %H:%M') if a.at else '' }}</span> · {{ a.what }}{% if a.detail %}: {{ a.detail|truncate(60) }}{% endif %}</li>
+    {% else %}<li class="muted">Nothing yet.</li>{% endfor %}</ul></section>
+    <section><h2>Login history</h2><ul class="small">{% for l in logins %}
+      <li>{{ '✓' if l.success else '✗ failed' }} {{ l.created_at|localtime('%d %b %H:%M') }} <span class="muted">{{ l.ip_prefix }} · {{ l.user_agent|truncate(40) }}</span></li>
+    {% else %}<li class="muted">No logins recorded yet.</li>{% endfor %}</ul></section>
+  </div>
+
+  {% if can_change_role %}
+  <section id="role"><h2>Role &amp; access</h2>
+    <form class="form card" method="post" action="{{ url_for('students.change_role', user_id=u.id) }}">{{ csrf() }}
+      <div><label for="role">Role</label><select id="role" name="role">
+        {% for k, label in role_labels.items() %}<option value="{{ k }}" {{ 'selected' if u.role == k }}>{{ label }}</option>{% endfor %}</select></div>
+      <fieldset><legend class="small">Courses a teaching assistant works on</legend>
+        {% for c in courses %}<label class="option small"><input type="checkbox" name="courses" value="{{ c.id }}" {{ 'checked' if c.id in assigned }}> {{ c.title }}</label>{% endfor %}</fieldset>
+      <p class="small muted m-0">Instructors teach and grade everything; TAs grade and moderate only their courses; content managers edit courses and the blog; support sees students, messages and orders. Only super admins see finance and settings.</p>
+      <div><button class="btn btn-sm">Save role</button></div></form></section>
+  {% endif %}
+
+  {% if can_delete and u.role == 'student' %}
+  <section id="delete" class="card danger-zone" aria-labelledby="delete-h">
+    <h2 id="delete-h">Delete this student's account</h2>
+    <p class="small m-0">This permanently erases {{ u.first_name }}'s profile, photo, progress, quiz results, submissions, certificates,
+      reviews, posts, bookings and notes, and signs them out. <strong>It can't be undone.</strong>
+      {% if orders %}Their {{ orders|length }} order record{{ 's are' if orders|length != 1 else ' is' }} kept, anonymised, for tax purposes.{% endif %}</p>
+    {% if erasure_blockers %}
+      <div class="flash warning m-0" role="note"><strong>Not possible yet:</strong> {{ erasure_blockers|join(' ') }}</div>
+    {% else %}
+      <form class="stack" method="post" action="{{ url_for('students.delete_account', user_id=u.id) }}"
+            data-confirm="Permanently delete {{ u.first_name }} {{ u.last_name }}'s account? This can't be undone.">{{ csrf() }}
+        <div><label for="confirm_email">Type <strong>{{ u.email }}</strong> to confirm</label>
+          <input id="confirm_email" name="confirm_email" autocomplete="off" required spellcheck="false"></div>
+        <div><button class="btn btn-danger btn-sm">Delete account permanently</button></div>
+      </form>
+    {% endif %}
+  </section>
+  {% elif u.role != 'student' and can_delete %}
+  <p class="small muted" id="delete">Staff accounts can't be deleted. Change the role to Student first if this person is leaving.</p>
+  {% endif %}
+</div>
+{% endblock %}

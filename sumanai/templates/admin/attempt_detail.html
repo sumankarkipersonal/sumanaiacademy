@@ -1,0 +1,34 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack" style="width:min(820px,100%)">
+  <p class="small"><a href="{{ url_for('admin_lms.quiz_results', quiz_id=attempt.quiz_id) }}">← {{ attempt.quiz_title }} results</a></p>
+  <h1>{{ attempt.first_name }} {{ attempt.last_name }}</h1>
+  <p class="muted">{{ attempt.email }} · {{ attempt.created_at|localtime }} · <strong>{{ attempt.score }}/{{ attempt.max_score }}</strong>
+    <span class="pill {{ 'green' if attempt.passed else 'amber' }}">{{ 'Passed' if attempt.passed else 'Not passed' }}</span>
+    {% if attempt.timed_out %}<span class="pill amber">timed out</span>{% endif %}</p>
+  {% if attempt.auto_score is not none %}<div class="flash info">Auto-graded score was {{ attempt.auto_score }}. Note: {{ attempt.override_note }}</div>{% endif %}
+
+  {% for q in questions %}
+    {% set given = answers.get(q.id|string, '') %}
+    <div class="card question {{ 'right' if results[q.id] else 'wrong' }}">
+      {% set parts = blank_parts(q.prompt) if q.kind == 'fill_blank' else none %}
+      <p class="mt-0"><strong>{{ loop.index }}. {% if parts %}{{ parts[0]|md_inline }} ______ {{ parts[1]|md_inline }}{% else %}{{ q.prompt|md_inline }}{% endif %}</strong>
+        <span class="small muted">({{ q.points }} pt)</span></p>
+      <p class="small m-0">Answer:
+        {% if q.kind == 'mcq' %}{% set opts = options_of(q) %}{{ opts[given|int]|md_inline if given and given|int < opts|length else '—' }}
+        {% elif q.kind == 'true_false' %}{{ given|capitalize or '—' }}{% else %}<code>{{ given or '—' }}</code>{% endif %}
+        {{ '✓' if results[q.id] else '✗' }} · correct: <strong>{{ answer_of(q)|md_inline }}</strong></p>
+    </div>
+  {% endfor %}
+
+  <form class="form card" method="post">{{ csrf() }}
+    <h2 class="m-0">Adjust the score</h2>
+    <p class="small muted m-0">For example, to accept a short answer the auto-grader didn't recognise. The student is notified and sees your note.</p>
+    <div class="row"><div><label for="score">New score (out of {{ attempt.max_score }})</label>
+        <input id="score" type="number" name="score" min="0" max="{{ attempt.max_score }}" value="{{ attempt.score }}" required></div>
+      <div><label for="note">Reason</label><input id="note" name="note" maxlength="300" required placeholder="Accepted “dict” for question 3"></div></div>
+    <div><button class="btn btn-sm">Save score</button></div>
+  </form>
+</div>
+{% endblock %}

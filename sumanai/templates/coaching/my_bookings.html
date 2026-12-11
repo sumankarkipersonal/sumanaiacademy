@@ -1,0 +1,32 @@
+{% extends "student/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}My bookings · {{ config.SITE_NAME }}{% endblock %}
+{% block account %}
+  <div class="actions m-0 between">
+    <h1 class="m-0">My bookings</h1><a class="btn btn-sm" href="{{ url_for('coaching.index') }}">Book a session</a></div>
+
+  <section><h2>Upcoming</h2>
+    {% for b in upcoming %}
+      <div class="card stack">
+        <div class="actions" style="margin:0; justify-content:space-between">
+          <div><strong>{{ b.title }}</strong><br><span class="small">{{ b.starts_at|localtime }} · {{ b.duration_minutes }} min</span></div>
+          <div class="actions m-0">
+            {% if b.zoom_url %}<a class="btn btn-success btn-sm" href="{{ b.zoom_url }}" target="_blank" rel="noopener">Join on Zoom</a>
+            {% else %}<span class="small muted">Join link coming by email</span>{% endif %}
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('coaching.ics', booking_id=b.id) }}">📅 Add to calendar</a></div>
+        </div>
+        {% if b.notes %}<p class="small muted m-0">Your notes: {{ b.notes }}</p>{% endif %}
+        {% if b.starts_at >= cancel_cutoff %}
+          <form method="post" action="{{ url_for('coaching.cancel', booking_id=b.id) }}" data-confirm="Cancel this booking?{{ ' You will be refunded.' if b.order_id }}">{{ csrf() }}
+            <button class="link-btn small">Cancel booking{{ ' (full refund)' if b.order_id }}</button></form>
+        {% else %}<p class="small muted m-0">Less than 24 hours to go: <a href="{{ url_for('public.contact') }}">contact us</a> if you can't make it.</p>{% endif %}
+      </div>
+    {% else %}<p class="muted">No upcoming sessions. <a href="{{ url_for('coaching.index') }}">Book one</a>.</p>{% endfor %}
+  </section>
+
+  {% if past %}<section><h2>Past &amp; cancelled</h2>
+    <div class="table-wrap"><table><tbody>{% for b in past %}
+      <tr><td>{{ b.title }}</td><td class="small">{{ b.starts_at|localtime('%d %b %Y, %H:%M') }}</td>
+        <td>{% if b.status == 'cancelled' or b.slot_status == 'cancelled' %}<span class="pill grey">cancelled</span>{% else %}<span class="pill green">done</span>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div></section>{% endif %}
+{% endblock %}

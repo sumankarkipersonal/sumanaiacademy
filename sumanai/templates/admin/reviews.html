@@ -1,0 +1,29 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <div class="actions m-0 between">
+    <h1 class="m-0">Course reviews</h1><a class="btn btn-ghost" href="{{ url_for('reviews.admin_testimonials') }}">Testimonials →</a></div>
+  <nav class="tabs">
+    {% for key, label in [('', 'All'), ('pending', 'Pending'), ('approved', 'Approved'), ('hidden', 'Hidden')] %}
+      <a class="{{ 'active' if status == key }}" href="{{ url_for('reviews.admin_reviews', status=key) }}">{{ label }}{% if key %} ({{ counts.get(key, 0) }}){% endif %}</a>
+    {% endfor %}
+  </nav>
+  {% for r in rows %}
+    <div class="card">
+      <div class="actions" style="margin:0; justify-content:space-between">
+        <div><span class="stars" aria-label="{{ r.rating }} out of 5 stars">{{ '★' * r.rating }}{{ '☆' * (5 - r.rating) }}</span>
+          <strong>{{ r.first_name }} {{ r.last_name }}</strong> on <a href="{{ url_for('public.course_detail', slug=r.slug) }}#reviews">{{ r.course_title }}</a>
+          <span class="pill {{ 'green' if r.status == 'approved' else ('amber' if r.status == 'pending' else 'grey') }}">{{ r.status }}</span></div>
+        <div class="small">
+          {% if r.status != 'approved' %}<form class="inline" method="post" action="{{ url_for('reviews.admin_review_action', review_id=r.id, action='approve') }}">{{ csrf() }}<button class="link-btn">approve</button></form> ·{% endif %}
+          {% if r.status != 'hidden' %}<form class="inline" method="post" action="{{ url_for('reviews.admin_review_action', review_id=r.id, action='hide') }}">{{ csrf() }}<button class="link-btn">hide</button></form> ·{% endif %}
+          <form class="inline" method="post" action="{{ url_for('reviews.admin_review_action', review_id=r.id, action='delete') }}" data-confirm="Delete this review?">{{ csrf() }}<button class="link-btn">delete</button></form></div>
+      </div>
+      {% if r.body %}<p style="margin:.5rem 0 0; white-space:pre-wrap">{{ r.body }}</p>{% endif %}
+      <p class="small muted" style="margin:.3rem 0 0">{{ r.email }} · {{ r.updated_at|localtime('%d %b %Y') }}</p>
+    </div>
+  {% else %}<p class="muted">No reviews here.</p>{% endfor %}
+  {% if can('settings') %}<p class="small muted">Whether new reviews need approval first is set under <a href="{{ url_for('admin_community.settings') }}">Community settings</a>.</p>{% endif %}
+</div>
+{% endblock %}

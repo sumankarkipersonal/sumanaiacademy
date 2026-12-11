@@ -1,31 +1,79 @@
-{% extends "base.html" %}
-{% from "_macros.html" import csrf %}
+{% extends "student/_layout.html" %}
+{% from "_macros.html" import csrf, avatar %}
 {% block title %}My Profile · {{ config.SITE_NAME }}{% endblock %}
-{% block content %}
-<div class="narrow stack">
+{% block account %}
   <h1>My profile</h1>
+
+  <section class="card photo-card" id="photo" aria-labelledby="photo-h">
+    <h2 id="photo-h" class="sr-only">Profile photo</h2>
+    <div id="photo-preview">{{ avatar(g.user, "lg", label="Your profile photo" if g.user.avatar else "No profile photo yet: your initials are shown") }}</div>
+    <div class="stack">
+      <form class="stack" method="post" enctype="multipart/form-data" action="{{ url_for('account.photo') }}">{{ csrf() }}
+        <div><label for="photo-file">{{ 'Change your photo' if g.user.avatar else 'Add a profile photo' }}</label>
+          <input id="photo-file" type="file" name="photo" accept="image/png,image/jpeg,image/webp" required
+                 data-image-preview="photo-preview" data-max-mb="2" aria-describedby="photo-help photo-error">
+          <p id="photo-help" class="small muted m-0">JPG, PNG or WebP, up to 2 MB. Shown on your profile, in the site header, next to your posts in course discussions, and to staff.</p>
+          <p id="photo-error" class="field-error" role="alert" hidden></p></div>
+        <div class="actions m-0"><button class="btn btn-sm">{{ 'Save new photo' if g.user.avatar else 'Upload photo' }}</button></div>
+      </form>
+      {% if g.user.avatar %}<form class="m-0" method="post" action="{{ url_for('account.photo') }}" data-confirm="Remove your profile photo? Your initials will be shown instead.">{{ csrf() }}
+        <button class="link-btn small" name="remove" value="1">Remove photo</button></form>{% endif %}
+    </div>
+  </section>
+
   <form class="form card" method="post">
     {{ csrf() }}
     <div class="row">
       <div><label for="first_name">First name</label><input id="first_name" name="first_name" value="{{ g.user.first_name }}" required></div>
       <div><label for="last_name">Last name</label><input id="last_name" name="last_name" value="{{ g.user.last_name }}" required></div>
     </div>
-    <div><label>Email</label><input type="email" value="{{ g.user.email }}" disabled>
-      <div class="small muted">To change your email, <a href="{{ url_for('public.contact') }}">contact support</a>.</div></div>
-    <div><label for="timezone">Time zone</label>
-      <select id="timezone" name="timezone">
-        {% for tz in timezones %}<option {{ 'selected' if tz == g.user.timezone }}>{{ tz }}</option>{% endfor %}
-      </select></div>
+    <div class="row">
+      <div><label for="timezone">Time zone</label>
+        <select id="timezone" name="timezone">
+          {% for tz in timezones %}<option {{ 'selected' if tz == g.user.timezone }}>{{ tz }}</option>{% endfor %}
+        </select></div>
+      <div><label for="country">Country (optional)</label>
+        <select id="country" name="country"><option value="">— Prefer not to say —</option>
+          {% for code, name in countries.items() %}<option value="{{ code }}" {{ 'selected' if code == g.user.country }}>{{ name }}</option>{% endfor %}</select></div>
+    </div>
+    {% if topics %}
+      <fieldset><legend>Topics I'm interested in <span class="small muted">(we'll tell you when a new course launches, if you get our emails)</span></legend>
+        <div class="chips">{% for t in topics %}<label class="option chip"><input type="checkbox" name="interests" value="{{ t }}" {{ 'checked' if t in my_interests }}> {{ t }}</label>{% endfor %}</div>
+      </fieldset>
+    {% endif %}
+    <div><label for="bio">About me (optional, shown on your blog posts)</label><textarea id="bio" name="bio" maxlength="500" style="min-height:80px">{{ g.user.bio }}</textarea></div>
     <label class="option"><input type="checkbox" name="marketing_opt_in" value="1" {{ 'checked' if g.user.marketing_opt_in }}>
       <span>Email me about new courses, cohorts and free resources</span></label>
-    <button class="btn" type="submit">Save changes</button>
+    <div><button class="btn" type="submit">Save changes</button></div>
   </form>
-  <p class="small"><a href="{{ url_for('auth.forgot_password') }}">Change password</a> (we'll email you a secure link)</p>
+
+  <section id="security" class="grid-2 even">
+    <form class="form card" method="post" action="{{ url_for('account.change_password') }}">{{ csrf() }}
+      <h3 class="m-0">Change password</h3>
+      <div><label for="current_password">Current password</label><input id="current_password" type="password" name="current_password" required autocomplete="current-password"></div>
+      <div><label for="new_password">New password</label><input id="new_password" type="password" name="new_password" required autocomplete="new-password" data-strength="pw-meter">
+        <div class="meter"><span id="pw-meter"></span></div><div class="small muted" id="pw-meter-label"></div></div>
+      <div><label for="confirm_password">Confirm new password</label><input id="confirm_password" type="password" name="confirm_password" required autocomplete="new-password"></div>
+      <div><button class="btn btn-sm">Update password</button></div>
+      <p class="small muted m-0">Forgotten it? <a href="{{ url_for('auth.forgot_password') }}">Reset by email</a>.</p>
+    </form>
+    <form class="form card" method="post" action="{{ url_for('account.change_email') }}">{{ csrf() }}
+      <h3 class="m-0">Change email</h3>
+      <p class="small m-0">Current: <strong>{{ g.user.email }}</strong></p>
+      {% if pending_email %}<p class="small flash info m-0">Waiting for you to confirm <strong>{{ pending_email }}</strong>: check that inbox.</p>{% endif %}
+      <div><label for="new_email">New email</label><input id="new_email" type="email" name="new_email" required autocomplete="email"></div>
+      <div><label for="email_password">Your password</label><input id="email_password" type="password" name="password" required autocomplete="current-password"></div>
+      <div><button class="btn btn-sm">Send confirmation link</button></div>
+    </form>
+  </section>
+
+  {% if is_learner(g.user) %}
   <div class="card">
-    <h3 style="margin-top:0">Learning history</h3>
+    <h3 class="mt-0">Learning history</h3>
     <p class="small">Courses, quiz and assignment performance, and your certificates: <a href="{{ url_for('analytics.my_progress') }}">My progress →</a></p>
     <p class="small" style="margin-bottom:0"><a href="{{ url_for('myblog.index') }}">My blog posts</a> · <a href="{{ url_for('gamification.index') }}">Achievements</a> ·
-      <a href="{{ url_for('notifications.index') }}">Notifications</a> · <a href="{{ url_for('affiliates.dashboard') }}">Affiliate programme</a></p>
+      <a href="{{ url_for('notifications.index') }}">Notifications</a> · <a href="{{ url_for('affiliates.dashboard') }}">Affiliate programme</a> ·
+      <a href="{{ url_for('subscriptions.pricing') }}">All-Access</a></p>
   </div>
-</div>
+  {% endif %}
 {% endblock %}

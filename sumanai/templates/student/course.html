@@ -37,7 +37,9 @@
               <span class="small muted">Link coming shortly</span>
             {% elif state == 'upcoming' %}
               <button class="btn btn-sm" disabled>Join Live Class</button>
-            {% elif state == 'past' and s.recording_url %}
+            {% elif state == 'past' and s.recording_published and s.recording_file %}
+              <a class="btn btn-outline btn-sm" href="{{ url_for('live_tools.recording', session_id=s.id) }}">Watch recording</a>
+            {% elif state == 'past' and s.recording_published and s.recording_url %}
               <a class="btn btn-outline btn-sm" href="{{ s.recording_url }}" target="_blank" rel="noopener">Watch recording</a>
             {% endif %}
           </td>

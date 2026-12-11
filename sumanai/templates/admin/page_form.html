@@ -1,0 +1,18 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block admin %}
+<div class="stack">
+  <p class="small"><a href="{{ url_for('site.admin_pages') }}">← Pages</a></p>
+  <h1>{{ form.title or 'New page' }}</h1>
+  <div class="grid-2 even">
+    <form class="form card" method="post" novalidate>{{ csrf() }}
+      {{ field("title", "Title", form, errors) }}
+      {% if not slug %}{{ field("slug", "Address (optional)", form, errors, required=false, attrs='placeholder="auto from the title"') }}{% endif %}
+      {{ field("body", "Content (Markdown)", form, errors, type="textarea", required=false, attrs='style="min-height:420px; font-family: ui-monospace, monospace"') }}
+      <div class="actions m-0"><button class="btn">Save page</button>
+        {% if slug %}<a class="btn btn-ghost" href="{{ url_for('site.page', slug=slug) }}">View</a>{% endif %}</div>
+    </form>
+    <div class="card"><p class="small muted mt-0">Preview (as last saved)</p><div class="prose">{{ preview }}</div></div>
+  </div>
+</div>
+{% endblock %}

@@ -6,8 +6,8 @@ safely from the notification centre.
 """
 from flask import Blueprint, current_app, g, has_request_context, redirect, render_template, request, url_for
 
-from .db import execute, query
-from .mailer import send_email
+from .db import execute, page_arg, query
+from .emails import send_template
 from .security import login_required, safe_next_url
 from .timeutil import utcnow_iso
 
@@ -43,19 +43,19 @@ def notify(user_ids, kind: str, title: str, body: str = "", link: str = "", emai
             chunk = ids[i:i + 500]
             marks = ",".join("?" * len(chunk))
             for u in query(f"SELECT email, first_name FROM users WHERE id IN ({marks})", chunk):
-                text = f"Hi {u['first_name']},\n\n{body}" + (f"\n\n{_absolute(link)}" if link else "") + "\n\nSuman"
-                send_email(u["email"], title, text)
+                send_template(u["email"], "notification", first_name=u["first_name"], title=title, body=body,
+                              link_part=f"\n\n{_absolute(link)}" if link else "")
     return len(ids)
 
 
 def admin_ids() -> list[int]:
-    return [r["id"] for r in query("SELECT id FROM users WHERE role = 'admin'")]
+    return [r["id"] for r in query("SELECT id FROM users WHERE role IN ('admin', 'instructor')")]
 
 
 def audience_user_ids(audience: str, target) -> list[int]:
     """Resolve an announcement audience to user ids."""
     if audience == "all":
-        rows = query("SELECT id FROM users WHERE role = 'student'")
+        rows = query("SELECT id FROM users WHERE role = 'student' AND deleted_at IS NULL")
     elif audience == "course":
         rows = query("SELECT DISTINCT user_id AS id FROM enrollments WHERE course_id = ? AND status = 'active'", (target,))
     elif audience == "cohort":
@@ -94,7 +94,7 @@ def inject_globals() -> dict:
 @bp.get("/")
 @login_required
 def index():
-    page = max(request.args.get("page", 1, type=int), 1)
+    page = page_arg()
     rows = query("SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
                  (g.user["id"], PAGE_SIZE + 1, (page - 1) * PAGE_SIZE))
     return render_template("notifications/index.html", items=rows[:PAGE_SIZE], page=page, has_more=len(rows) > PAGE_SIZE)

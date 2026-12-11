@@ -5,16 +5,17 @@ import uuid
 from datetime import date
 from pathlib import Path
 
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 from werkzeug.utils import secure_filename
 
-from .affiliates import void_commission
-from .db import execute, query, seats_taken, transaction
-from .mailer import send_email
-from .notifications import notify
-from .security import admin_required
+from .db import execute, page_arg, query, seats_taken, sql_int, transaction
+from .emails import send_template
+from .enrollment import ORDER_ITEM_JOINS, ORDER_ITEM_NAME, apply_refund, enrollment_refusal, find_enrollment, upsert_enrollment
+from .erasure import course_usage, delete_course
 from .lms import video_embed_url
+from .notifications import notify
 from .scheduling import WEEKDAY_NAMES, describe_template, generate_occurrences, parse_weekdays
+from .security import admin_required, require_course_scope
 from .timeutil import local_input_to_utc_iso, parse_utc, utc_iso_to_local_input, utcnow_iso
 from .zoom import ZoomError, get_zoom_client
 
@@ -52,7 +53,7 @@ def _is_http_url(value: str) -> bool:
 @admin_required
 def index():
     stats = {
-        "students": query("SELECT COUNT(*) n FROM users WHERE role = 'student'", one=True)["n"],
+        "students": query("SELECT COUNT(*) n FROM users WHERE role = 'student' AND deleted_at IS NULL", one=True)["n"],
         "enrollments": query("SELECT COUNT(*) n FROM enrollments WHERE status = 'active'", one=True)["n"],
         "revenue_pence": query("SELECT COALESCE(SUM(amount_pence), 0) n FROM orders WHERE status = 'paid'", one=True)["n"],
         "unread": query("SELECT COUNT(*) n FROM contact_messages WHERE is_read = 0", one=True)["n"],
@@ -61,13 +62,40 @@ def index():
         "email_backlog": query("SELECT COUNT(*) n FROM outbox WHERE sent_at IS NULL", one=True)["n"],
         "posts_to_review": query("SELECT COUNT(*) n FROM blog_posts WHERE status = 'pending'", one=True)["n"],
         "comments_to_review": query("SELECT COUNT(*) n FROM blog_comments WHERE status = 'pending'", one=True)["n"],
+        "reviews_to_check": query("SELECT COUNT(*) n FROM course_reviews WHERE status = 'pending'", one=True)["n"],
+        "waiting": query("SELECT COUNT(*) n FROM waitlist WHERE cohort_id IS NOT NULL", one=True)["n"],
+        "subscribers_active": query("SELECT COUNT(*) n FROM subscriptions WHERE status = 'active'", one=True)["n"],
     }
+    from .security import staff_courses
+    allowed = staff_courses(g.user)
+    if allowed is not None:  # TAs: only their courses' grading queue
+        marks = ",".join("?" * len(allowed)) or "NULL"
+        stats["to_grade"] = query(f"SELECT COUNT(*) n FROM submissions s JOIN assignments a ON a.id = s.assignment_id "
+                                  f"WHERE s.grade IS NULL AND a.course_id IN ({marks})", tuple(allowed), one=True)["n"]
     upcoming = query(
         "SELECT s.*, ch.name AS cohort_name FROM live_sessions s JOIN cohorts ch ON ch.id = s.cohort_id "
         "WHERE s.status = 'scheduled' AND s.ends_at >= ? ORDER BY s.starts_at LIMIT 8", (utcnow_iso(),),
     )
-    courses = query("SELECT * FROM courses ORDER BY created_at DESC")
-    return render_template("admin/index.html", stats=stats, upcoming=upcoming, courses=courses)
+    return render_template("admin/index.html", stats=stats, upcoming=upcoming, courses=_course_rows(allowed)[:6])
+
+
+def _course_rows(allowed: set[int] | None):
+    """Courses with enrollment and grading counts in one query (no per-row lookups)."""
+    rows = query(
+        "SELECT c.*, "
+        " (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id AND e.status = 'active') AS students, "
+        " (SELECT COUNT(*) FROM cohorts ch WHERE ch.course_id = c.id) AS cohorts, "
+        " (SELECT COUNT(*) FROM submissions s JOIN assignments a ON a.id = s.assignment_id "
+        "   WHERE a.course_id = c.id AND s.grade IS NULL) AS to_grade "
+        "FROM courses c ORDER BY c.created_at DESC")
+    return [c for c in rows if allowed is None or c["id"] in allowed]
+
+
+@bp.get("/courses")
+@admin_required
+def courses():
+    from .security import staff_courses
+    return render_template("admin/courses.html", courses=_course_rows(staff_courses(g.user)))
 
 
 # --- Courses & curriculum --------------------------------------------------------
@@ -79,7 +107,7 @@ COURSE_TYPES = {"cohort": "Scheduled Cohort Course", "self_paced": "Self-Paced"}
 
 def _int(value, default=None):
     try:
-        return int(value)
+        return sql_int(value)
     except (TypeError, ValueError):
         return default
 
@@ -180,9 +208,40 @@ def course_manage(course_id):
                         "FROM assignments a WHERE course_id = ? ORDER BY id", (course_id,))
     students = query("SELECT COUNT(DISTINCT user_id) n FROM enrollments WHERE course_id = ? AND status = 'active'",
                      (course_id,), one=True)["n"]
+    from .timeutil import utc_iso_to_local_input
+    release_inputs = {item["chapter"]["id"]: utc_iso_to_local_input(item["chapter"]["release_at"])
+                      for item in chapters if item["chapter"]["release_at"]}
     return render_template("admin/course_manage.html", course=course, chapters=chapters, cohorts=cohorts,
                            quizzes=quizzes, assignments=assignments, students=students,
-                           template_text=describe_template(course))
+                           template_text=describe_template(course), release_inputs=release_inputs,
+                           usage=course_usage(course_id))
+
+
+@bp.post("/courses/<int:course_id>/publish")
+@admin_required
+def course_publish(course_id):
+    course = _get_or_404("SELECT * FROM courses WHERE id = ?", (course_id,))
+    published = 0 if course["is_published"] else 1
+    execute("UPDATE courses SET is_published = ? WHERE id = ?", (published, course_id))
+    flash(f"“{course['title']}” is now {'published: it shows in the catalogue' if published else 'unpublished: it is hidden from the catalogue, and enrolled students keep access'}.",
+          "success")
+    return redirect(url_for("admin.course_manage", course_id=course_id))
+
+
+@bp.post("/courses/<int:course_id>/delete")
+@admin_required
+def course_delete(course_id):
+    course = _get_or_404("SELECT * FROM courses WHERE id = ?", (course_id,))
+    if request.form.get("confirm_title", "").strip() != course["title"]:
+        flash("Type the course title exactly to confirm deletion.", "error")
+        return redirect(url_for("admin.course_manage", course_id=course_id) + "#danger")
+    blockers = delete_course(course_id)
+    if blockers:
+        flash(f"“{course['title']}” can't be deleted because students have used it ({', '.join(blockers)}). "
+              "Unpublish it instead to hide it from the catalogue.", "error")
+        return redirect(url_for("admin.course_manage", course_id=course_id) + "#danger")
+    flash(f"Course “{course['title']}” and its content were deleted.", "success")
+    return redirect(url_for("admin.courses"))
 
 
 @bp.post("/courses/<int:course_id>/chapters")
@@ -301,7 +360,7 @@ def cohort_form(course_id=None, cohort_id=None):
         status = form.get("status", "open")
         price = _pounds_to_pence(form.get("price", ""))
         try:
-            capacity = int(form.get("capacity", ""))
+            capacity = sql_int(form.get("capacity", ""))
         except ValueError:
             capacity = 0
         if not name:
@@ -317,16 +376,23 @@ def cohort_form(course_id=None, cohort_id=None):
             errors["capacity"] = "Capacity can't be lower than the number already enrolled."
         if price is None:
             errors["price"] = "Enter a price like 249 or 249.00."
-        if status not in {"draft", "open", "closed"}:
+        if status not in {"draft", "open", "waitlist", "closed"}:
             errors["status"] = "Choose a status."
-        if not errors:
+        try:
             deadline_utc = local_input_to_utc_iso(deadline) if deadline else None
+        except ValueError:
+            errors["enrollment_deadline"] = "Enter a valid date and time, or leave it blank."
+        if not errors:
             values = (name, start, end, deadline_utc, capacity, price, form.get("schedule_summary", "").strip(), status)
             if cohort:
                 execute("UPDATE cohorts SET name=?, start_date=?, end_date=?, enrollment_deadline=?, capacity=?, "
                         "price_pence=?, schedule_summary=?, status=? WHERE id = ?", (*values, cohort["id"]))
                 cohort_id = cohort["id"]
                 flash("Cohort saved.", "success")
+                if status == "open" and cohort["status"] in {"draft", "closed"}:
+                    from .waitlist import announce_new_cohort
+                    if sent := announce_new_cohort(cohort_id):
+                        flash(f"{sent} student{'s' if sent != 1 else ''} who asked to be notified got an email.", "info")
             else:
                 cohort_id = execute(
                     "INSERT INTO cohorts (name, start_date, end_date, enrollment_deadline, capacity, price_pence, "
@@ -341,6 +407,9 @@ def cohort_form(course_id=None, cohort_id=None):
                     flash(msg, "success")
                 else:
                     flash("Cohort created. Add its live sessions next.", "success")
+                from .waitlist import announce_new_cohort
+                if sent := announce_new_cohort(cohort_id):
+                    flash(f"{sent} student{'s' if sent != 1 else ''} who asked to be notified got an email.", "info")
             return redirect(url_for("admin.cohort_manage", cohort_id=cohort_id))
     if request.method == "GET" and cohort:
         form = dict(cohort)
@@ -424,9 +493,14 @@ def cohort_manage(cohort_id):
         "JOIN users u ON u.id = e.user_id LEFT JOIN orders o ON o.id = e.order_id "
         "WHERE e.cohort_id = ? ORDER BY e.status, e.created_at", (cohort_id,),
     )
+    waitlist = query("SELECT w.*, u.first_name, u.last_name, u.email FROM waitlist w JOIN users u ON u.id = w.user_id "
+                     "WHERE w.cohort_id = ? ORDER BY w.created_at", (cohort_id,))
+    attendance = {r["session_id"]: r for r in query(
+        "SELECT a.session_id, SUM(a.status IN ('present', 'late')) here, COUNT(*) n FROM attendance a "
+        "JOIN live_sessions ls ON ls.id = a.session_id WHERE ls.cohort_id = ? GROUP BY a.session_id", (cohort_id,))}
     return render_template("admin/cohort_manage.html", cohort=cohort, sessions=sessions,
                            enrollments=enrollments, seats=seats_taken(cohort_id), zoom_ready=get_zoom_client() is not None,
-                           to_local_input=utc_iso_to_local_input)
+                           to_local_input=utc_iso_to_local_input, waitlist=waitlist, attendance=attendance)
 
 
 # --- Live sessions ------------------------------------------------------------------
@@ -438,7 +512,10 @@ def _session_values(form):
     recording = form.get("recording_url", "").strip()
     if not title or not starts or not ends:
         return None, "Session needs a title, start and end time."
-    s_utc, e_utc = local_input_to_utc_iso(starts), local_input_to_utc_iso(ends)
+    try:
+        s_utc, e_utc = local_input_to_utc_iso(starts), local_input_to_utc_iso(ends)
+    except ValueError:
+        return None, "Enter a valid start and end date and time."
     if e_utc <= s_utc:
         return None, "Session must end after it starts."
     if not (_is_http_url(zoom) and _is_http_url(recording)):
@@ -518,7 +595,7 @@ def _notify_cohort(cohort_id: int, subject: str, body: str, email: bool = True) 
     notify([u["id"] for u in students], "schedule", subject, body, url_for("student.course", cohort_id=cohort_id))
     if email:
         for u in students:
-            send_email(u["email"], subject, f"Hi {u['first_name']},\n\n{body}\n\nSuman")
+            send_template(u["email"], "cohort_update", first_name=u["first_name"], subject=subject, message=body)
 
 
 # --- Enrollments --------------------------------------------------------------------
@@ -527,23 +604,22 @@ def _notify_cohort(cohort_id: int, subject: str, body: str, email: bool = True) 
 @admin_required
 def enrollment_add(cohort_id):
     cohort = _get_or_404("SELECT * FROM cohorts WHERE id = ?", (cohort_id,))
+    require_course_scope(cohort["course_id"])
     email = request.form.get("email", "").strip().lower()
     user = query("SELECT * FROM users WHERE email = ?", (email,), one=True)
     if user is None:
         flash("No account with that email. Ask the student to register first.", "error")
+    elif problem := enrollment_refusal(user):
+        flash(problem, "error")
     else:
         with transaction():
-            existing = query("SELECT * FROM enrollments WHERE user_id = ? AND cohort_id = ?", (user["id"], cohort_id), one=True)
+            existing = find_enrollment(user["id"], cohort["course_id"], cohort_id)
             if existing and existing["status"] == "active":
                 flash("Student is already enrolled.", "info")
             elif seats_taken(cohort_id) >= cohort["capacity"] and not request.form.get("override"):
                 flash("Cohort is full. Tick 'allow over capacity' to add anyway.", "warning")
             else:
-                if existing:
-                    execute("UPDATE enrollments SET status = 'active', source = 'manual' WHERE id = ?", (existing["id"],))
-                else:
-                    execute("INSERT INTO enrollments (user_id, course_id, cohort_id, source, created_at) VALUES (?, ?, ?, 'manual', ?)",
-                            (user["id"], cohort["course_id"], cohort_id, utcnow_iso()))
+                upsert_enrollment(user["id"], cohort["course_id"], cohort_id, "manual")
                 flash(f"{user['first_name']} enrolled (complimentary).", "success")
     return redirect(url_for("admin.cohort_manage", cohort_id=cohort_id) + "#students")
 
@@ -551,14 +627,33 @@ def enrollment_add(cohort_id):
 @bp.post("/enrollments/<int:enrollment_id>/toggle")
 @admin_required
 def enrollment_toggle(enrollment_id):
+    """Unenroll, or re-enroll. Re-enrolling follows the same rules as adding a student:
+    learner accounts only, and a full cohort stays full."""
     e = _get_or_404("SELECT * FROM enrollments WHERE id = ?", (enrollment_id,))
-    new = "cancelled" if e["status"] == "active" else "active"
-    execute("UPDATE enrollments SET status = ? WHERE id = ?", (new, enrollment_id))
-    if new == "cancelled" and e["order_id"]:
-        flash("Unenrolled. This was a paid enrollment — issue any refund in your payment dashboard.", "warning")
-    else:
-        flash("Enrollment updated.", "info")
-    return redirect(url_for("admin.cohort_manage", cohort_id=e["cohort_id"]) + "#students")
+    require_course_scope(e["course_id"])
+    back = (url_for("admin.cohort_manage", cohort_id=e["cohort_id"]) + "#students" if e["cohort_id"]
+            else url_for("admin_lms.course_students", course_id=e["course_id"]))
+    if e["status"] == "active":
+        execute("UPDATE enrollments SET status = 'cancelled' WHERE id = ?", (enrollment_id,))
+        paid = e["order_id"] and query("SELECT 1 FROM orders WHERE id = ? AND status = 'paid'", (e["order_id"],), one=True)
+        if paid:
+            flash("Unenrolled. This was a paid enrollment: refund it from Orders if the student should get their money back.",
+                  "warning")
+        else:
+            flash("Unenrolled.", "info")
+        return redirect(back)
+    user = query("SELECT * FROM users WHERE id = ?", (e["user_id"],), one=True)
+    with transaction():
+        if problem := enrollment_refusal(user):
+            flash(problem, "error")
+        elif e["cohort_id"] and seats_taken(e["cohort_id"]) >= _get_or_404(
+                "SELECT capacity FROM cohorts WHERE id = ?", (e["cohort_id"],))["capacity"]:
+            flash("Cohort is full. Use 'Enroll a student manually' with 'allow over capacity' to add them anyway.", "warning")
+        else:
+            # Re-enrolling is a complimentary grant: whatever order it came from may have been refunded.
+            upsert_enrollment(e["user_id"], e["course_id"], e["cohort_id"], "manual")
+            flash("Re-enrolled (complimentary).", "success")
+    return redirect(back)
 
 
 # --- Orders, messages, outbox --------------------------------------------------------------
@@ -567,9 +662,8 @@ def enrollment_toggle(enrollment_id):
 @admin_required
 def orders():
     status = request.args.get("status", "")
-    sql = ("SELECT o.*, u.email, COALESCE(ch.name, c.title) AS cohort_name, cp.code AS coupon_code FROM orders o "
-           "JOIN users u ON u.id = o.user_id JOIN courses c ON c.id = o.course_id "
-           "LEFT JOIN cohorts ch ON ch.id = o.cohort_id LEFT JOIN coupons cp ON cp.id = o.coupon_id")
+    sql = (f"SELECT o.*, u.email, {ORDER_ITEM_NAME} AS item_name, cp.code AS coupon_code FROM orders o "  # noqa: S608 (constants)
+           f"JOIN users u ON u.id = o.user_id {ORDER_ITEM_JOINS} LEFT JOIN coupons cp ON cp.id = o.coupon_id")
     params = []
     if status in {"pending", "paid", "failed", "refund_required", "refunded"}:
         sql += " WHERE o.status = ?"
@@ -583,12 +677,8 @@ def orders():
 def order_mark_refunded(order_id):
     o = _get_or_404("SELECT * FROM orders WHERE id = ?", (order_id,))
     if o["status"] in {"paid", "refund_required"}:
-        execute("UPDATE orders SET status = 'refunded' WHERE id = ?", (order_id,))
-        execute("UPDATE enrollments SET status = 'cancelled' WHERE order_id = ?", (order_id,))
-        previous = void_commission(order_id)
-        flash("Order marked refunded and enrollment cancelled."
-              + (" The affiliate commission was already paid out: recover it manually." if previous == "paid"
-                 else " Its affiliate commission was voided." if previous else ""), "info")
+        note = apply_refund(o)
+        flash("Order marked refunded and access removed." + note, "info")
     return redirect(url_for("admin.orders"))
 
 
@@ -610,3 +700,30 @@ def message_read(message_id):
 @admin_required
 def outbox():
     return render_template("admin/outbox.html", emails=query("SELECT * FROM outbox ORDER BY id DESC LIMIT 200"))
+
+
+AUDIT_PAGE_SIZE = 100
+
+
+@bp.get("/audit-log")
+@admin_required
+def audit_log():
+    """Super-admin view of every recorded staff change, newest first, filterable by person and action."""
+    page = page_arg()
+    user_id = request.args.get("user_id", type=sql_int)
+    action = request.args.get("action", "").strip()[:80]
+    where, params = ["1 = 1"], []
+    if user_id:
+        where.append("a.user_id = ?")
+        params.append(user_id)
+    if action:
+        where.append("a.action LIKE ?")
+        params.append(f"%{action}%")
+    sql_where = " AND ".join(where)
+    total = query(f"SELECT COUNT(*) n FROM audit_log a WHERE {sql_where}", params, one=True)["n"]
+    rows = query(f"SELECT a.*, u.first_name, u.last_name, u.email FROM audit_log a LEFT JOIN users u ON u.id = a.user_id "
+                 f"WHERE {sql_where} ORDER BY a.id DESC LIMIT ? OFFSET ?",
+                 (*params, AUDIT_PAGE_SIZE, (page - 1) * AUDIT_PAGE_SIZE))
+    staff = query("SELECT id, first_name, last_name, role FROM users WHERE role != 'student' ORDER BY first_name")
+    return render_template("admin/audit_log.html", rows=rows, staff=staff, user_id=user_id, action=action, page=page,
+                           total=total, has_more=page * AUDIT_PAGE_SIZE < total)

@@ -1,0 +1,23 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf, field %}
+{% block admin %}
+<div class="stack" style="width:min(720px,100%)">
+  <p class="small"><a href="{{ url_for('coaching.admin_index') }}">← Coaching</a></p>
+  <h1>{{ 'Edit offering' if o else 'New coaching offering' }}</h1>
+  <form class="form card" method="post" novalidate>{{ csrf() }}
+    {{ field("title", "Name", form, errors, attrs='maxlength="150" placeholder="1-on-1 coaching"') }}
+    {{ field("slug", "Web address (optional)", form, errors, required=false) }}
+    {{ field("description", "Description (Markdown)", form, errors, type="textarea", required=false, attrs='style="min-height:140px"') }}
+    <div class="row">
+      {{ field("duration_minutes", "Length (minutes)", form, errors, type="number", attrs='min="10" max="480"') }}
+      {{ field("price", "Price (" ~ config.CURRENCY ~ ", 0 = free)", form, errors, attrs='inputmode="decimal"') }}
+    </div>
+    <div class="row">
+      {{ field("capacity", "Students per session (1 = one-to-one)", form, errors, type="number", attrs='min="1" max="50"') }}
+      {{ field("position", "Order on the page (lower first)", form, errors, type="number", required=false) }}
+    </div>
+    <label class="option"><input type="checkbox" name="is_active" value="1" {{ 'checked' if form.get('is_active') }}> Shown on the Coaching page</label>
+    <div><button class="btn">Save</button></div>
+  </form>
+</div>
+{% endblock %}

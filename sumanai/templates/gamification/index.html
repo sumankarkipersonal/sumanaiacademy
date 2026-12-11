@@ -1,9 +1,7 @@
-{% extends "base.html" %}
+{% extends "student/_layout.html" %}
 {% from "_macros.html" import csrf %}
 {% block title %}Achievements · {{ config.SITE_NAME }}{% endblock %}
-{% block content %}
-<div class="container stack">
-  <p class="small"><a href="{{ url_for('student.dashboard') }}">← My Courses</a></p>
+{% block account %}
   <h1>Achievements</h1>
 
   <div class="stats">
@@ -63,5 +61,4 @@
       </tbody></table></div>
     </section>
   </div>
-</div>
 {% endblock %}

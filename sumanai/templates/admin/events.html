@@ -1,0 +1,27 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <div class="actions m-0 between">
+    <h1 class="m-0">Events</h1>
+    <div class="actions m-0"><a class="btn btn-ghost" href="{{ url_for('live_tools.calendar_view') }}">📅 Calendar</a>
+      <a class="btn" href="{{ url_for('events.admin_form') }}">+ New event</a></div>
+  </div>
+  <p class="muted">Free webinars and live Q&amp;As, or paid workshops and bootcamps. Registrants get a confirmation, an .ics file and reminders 24 hours and 1 hour before.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Event</th><th>Price</th><th>Registered</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for e in rows %}
+      <tr class="{{ 'is-cancelled' if e.status == 'cancelled' }}"><td class="small">{{ e.starts_at|localtime }}</td>
+        <td><strong>{{ e.title }}</strong><br><span class="small muted">{{ kinds[e.kind] }}</span></td>
+        <td>{{ e.price_pence|money }}</td>
+        <td>{{ e.regs }}{% if e.capacity %} / {{ e.capacity }}{% endif %}{% if e.ends_at < now and e.attended %}<br><span class="small muted">{{ e.attended }} attended</span>{% endif %}</td>
+        <td><span class="pill {{ 'green' if e.status == 'published' else ('red' if e.status == 'cancelled' else 'grey') }}">{{ e.status }}</span>
+          {% if e.ends_at < now %}<span class="pill grey">past</span>{% endif %}</td>
+        <td class="small"><a href="{{ url_for('events.admin_form', event_id=e.id) }}">edit</a> ·
+          <a href="{{ url_for('events.admin_attendees', event_id=e.id) }}">attendees</a> ·
+          <a href="{{ url_for('events.detail', slug=e.slug) }}">view</a> ·
+          <form class="inline" method="post" action="{{ url_for('events.admin_delete', event_id=e.id) }}" data-confirm="Delete {{ e.title }}?">{{ csrf() }}<button class="link-btn">delete</button></form></td></tr>
+    {% else %}<tr><td colspan="6" class="muted">No events yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

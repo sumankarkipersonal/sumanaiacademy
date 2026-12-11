@@ -3,10 +3,14 @@
 {% block content %}
 {% set done, total, pct = progress %}
 <div class="container">
+  {% if staff_preview is defined and staff_preview %}
+    <div class="flash info" role="status"><strong>Staff preview.</strong> You're seeing the course as a student does.
+      Completing lessons, quiz answers, uploads and certificates are disabled, and nothing is recorded as learning progress.</div>
+  {% endif %}
   {% if outline %}
   <div class="player">
     <aside class="card outline" aria-label="Course contents">
-      <p class="small" style="margin-top:0"><a href="{{ url_for('learn.overview', slug=course.slug) }}"><strong>{{ course.title }}</strong></a></p>
+      <p class="small mt-0"><a href="{{ url_for('learn.overview', slug=course.slug) }}"><strong>{{ course.title }}</strong></a></p>
       {% if total %}
         <div class="progress"><span style="width: {{ pct }}%"></span></div>
         <p class="small muted">{{ pct }}% complete</p>
@@ -18,8 +22,9 @@
           {% for l in item.lessons %}
             <li><a href="{{ url_for('learn.lesson', slug=course.slug, lesson_id=l.lesson.id) }}"
                    class="{{ 'current' if lesson is defined and lesson.id == l.lesson.id }}">
-              <span class="tick {{ 'done' if l.done }}" aria-label="{{ 'Completed' if l.done else 'Not completed' }}">{{ '✓' if l.done else '○' }}</span>
-              {{ l.lesson.title }}</a></li>
+              {% if l.locked %}<span class="tick" aria-label="Locked">🔒</span>
+              {% else %}<span class="tick {{ 'done' if l.done }}" aria-label="{{ 'Completed' if l.done else 'Not completed' }}">{{ '✓' if l.done else '○' }}</span>{% endif %}
+              {{ l.lesson.title }}{% if l.locked %} <span class="small muted">· {{ l.unlock_at.isoformat()|localtime('%d %b') }}</span>{% endif %}</a></li>
           {% endfor %}
           {% for qz in item.quizzes %}
             <li><a href="{{ url_for('learn.quiz', slug=course.slug, quiz_id=qz.id) }}"
@@ -29,7 +34,10 @@
             <li><a href="{{ url_for('learn.assignment', slug=course.slug, assignment_id=a.id) }}"
                    class="{{ 'current' if a_current is defined and a_current == a.id }}"><span class="tick">✎</span> {{ a.title }}</a></li>
           {% endfor %}
-          {% if not item.lessons and not item.quizzes and not item.assignments %}<li class="small muted" style="padding:.3rem .5rem">Covered in live sessions</li>{% endif %}
+          {% for m in item.materials %}
+            <li><a href="{{ url_for('student.download_material', material_id=m.id) if m.kind == 'file' else m.video_url }}"{% if m.kind != 'file' %} rel="noopener" target="_blank"{% endif %}><span class="tick">📎</span> {{ m.title }}</a></li>
+          {% endfor %}
+          {% if not item.lessons and not item.quizzes and not item.assignments and not item.materials %}<li class="small muted" style="padding:.3rem .5rem">Covered in live sessions</li>{% endif %}
         </ul>
       {% endfor %}
       <h4>More</h4>

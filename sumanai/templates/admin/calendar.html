@@ -1,0 +1,29 @@
+{% extends "admin/_layout.html" %}
+{% block admin %}
+<div class="stack">
+  <div class="actions m-0 between">
+    <h1 class="m-0">{{ first.strftime('%B %Y') }}</h1>
+    <div class="actions m-0">
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('live_tools.calendar_view', month=prev_month) }}">← Previous</a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('live_tools.calendar_view') }}">Today</a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('live_tools.calendar_view', month=next_month) }}">Next →</a></div>
+  </div>
+  <p class="small muted">Live classes and events, in {{ tz_name }}. <span class="pill">class</span> <span class="pill green">event</span> <span class="pill amber">coaching</span></p>
+  <div class="calendar" role="table" aria-label="Calendar for {{ first.strftime('%B %Y') }}">
+    <div class="cal-row cal-head" role="row">{% for d in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}<div role="columnheader">{{ d }}</div>{% endfor %}</div>
+    {% for week in weeks %}
+      <div class="cal-row" role="row">{% for day in week %}
+        <div role="cell" class="cal-day{{ ' other' if day.month != first.month }}{{ ' today' if day == today }}">
+          <span class="cal-num">{{ day.day }}</span>
+          {% for it in items.get(day, []) %}
+            <a class="cal-item {{ it.kind }}{{ ' cancelled' if it.cancelled }}" href="{{ it.url }}" title="{{ it.title }} · {{ it.sub }}">{{ it.time }} {{ it.title }}</a>
+          {% endfor %}
+        </div>{% endfor %}</div>
+    {% endfor %}
+  </div>
+  <details class="small"><summary>Show as a list</summary><ul>
+    {% for week in weeks %}{% for day in week if items.get(day) and day.month == first.month %}{% for it in items[day] %}
+      <li>{{ day.strftime('%a %d %b') }} {{ it.time }} · <a href="{{ it.url }}">{{ it.title }}</a> <span class="muted">({{ it.sub }}){{ ' cancelled' if it.cancelled }}</span></li>
+    {% endfor %}{% endfor %}{% endfor %}</ul></details>
+</div>
+{% endblock %}

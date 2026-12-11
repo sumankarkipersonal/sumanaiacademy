@@ -108,7 +108,7 @@ def level_for(xp: int) -> dict:
 def award_badges(user_id: int, quiet: bool = False) -> list[str]:
     """Award any newly earned badges (idempotent). Returns the new badge keys."""
     user = query("SELECT * FROM users WHERE id = ?", (user_id,), one=True)
-    if user is None or user["role"] == "admin":
+    if user is None or user["role"] != "student":
         return []
     have = {r["badge_key"] for r in query("SELECT badge_key FROM user_badges WHERE user_id = ?", (user_id,))}
     stats = user_stats(user)
@@ -124,7 +124,7 @@ def award_badges(user_id: int, quiet: bool = False) -> list[str]:
 def leaderboard(limit: int = 20):
     """Top opted-in students by XP: a handful of grouped queries for everyone at once."""
     def compute():
-        opted = "(SELECT id FROM users WHERE role = 'student' AND show_on_leaderboard = 1)"
+        opted = "(SELECT id FROM users WHERE role = 'student' AND deleted_at IS NULL AND show_on_leaderboard = 1)"
         users = {r["id"]: r for r in query(f"SELECT id, first_name, last_name FROM users WHERE id IN {opted}")}
         if not users:
             return []

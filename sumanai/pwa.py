@@ -7,7 +7,7 @@ always fetched from the network and never stored, so private data stays off the 
 import hashlib
 import json
 
-from flask import Blueprint, Response, current_app, render_template, url_for
+from flask import Blueprint, Response, current_app, g, render_template, url_for
 
 bp = Blueprint("pwa", __name__)
 
@@ -23,8 +23,8 @@ def manifest():
         "start_url": url_for("student.dashboard") + "?source=pwa",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#fafaf7",
-        "theme_color": "#3a3dd8",
+        "background_color": "#F3F4F6",
+        "theme_color": "#1E3A8A",
         "icons": [
             {"src": url_for("static", filename="icons/icon-192.png"), "sizes": "192x192", "type": "image/png"},
             {"src": url_for("static", filename="icons/icon-512.png"), "sizes": "512x512", "type": "image/png"},
@@ -43,9 +43,12 @@ def manifest():
 @bp.get("/sw.js")
 def service_worker():
     assets = [url_for("static", filename=f) for f in PRECACHE]
+    logo = g.get("site_settings", {}).get("logo")
+    if logo:  # the offline page shows the uploaded logo; a new logo changes the cache version
+        assets.append(url_for("site.media", name=logo))
     offline = url_for("pwa.offline")
     # The cache name changes whenever an asset's fingerprint changes, so old caches are cleaned up.
-    version = hashlib.sha1("|".join(assets).encode()).hexdigest()[:10]  # stable across workers
+    version = hashlib.sha1("|".join(assets).encode(), usedforsecurity=False).hexdigest()[:10]  # stable across workers
     body = render_template("pwa/sw.js", assets=json.dumps(assets + [offline]), offline=json.dumps(offline), version=version)
     return Response(body, mimetype="application/javascript", headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 

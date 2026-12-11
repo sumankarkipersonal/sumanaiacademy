@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Events &amp; webinars · {{ config.SITE_NAME }}{% endblock %}
+{% block meta_description %}Free webinars, live Q&amp;A sessions, workshops and bootcamps with {{ config.INSTRUCTOR_NAME }}.{% endblock %}
+{% block content %}
+<div class="container stack">
+  <div>
+    <h1>Events &amp; webinars</h1>
+    <p class="lead muted">Free webinars and live Q&amp;As, plus hands-on workshops and bootcamps. All online, all live.</p>
+  </div>
+
+  <section class="grid">
+    {% for e in upcoming %}
+      <article class="card stack event-card">
+        <div><span class="pill {{ 'green' if e.price_pence == 0 else '' }}">{{ kinds[e.kind] }}</span>
+          {% if e.id in mine %}<span class="pill green">✓ Registered</span>{% endif %}</div>
+        <h2 style="margin:0; font-size:1.2rem"><a href="{{ url_for('events.detail', slug=e.slug) }}">{{ e.title }}</a></h2>
+        <p class="small"><strong>{{ e.starts_at|localtime }}</strong></p>
+        {% if e.summary %}<p class="muted small">{{ e.summary }}</p>{% endif %}
+        <p class="price m-0">{{ e.price_pence|money }}</p>
+        <div><a class="btn btn-sm" href="{{ url_for('events.detail', slug=e.slug) }}">{{ 'View details' if e.id in mine else ('Register free' if e.price_pence == 0 else 'Get a ticket') }}</a></div>
+      </article>
+    {% else %}
+      <div class="card"><p class="muted m-0">No events scheduled right now. <a href="{{ url_for('growth.resources') }}">Grab a free resource</a> or subscribe in the footer to hear about the next one.</p></div>
+    {% endfor %}
+  </section>
+
+  {% if past %}
+    <section><h2>Past events</h2>
+      <ul class="plain-list">{% for e in past %}
+        <li><a href="{{ url_for('events.detail', slug=e.slug) }}">{{ e.title }}</a> <span class="small muted">· {{ e.starts_at|localtime('%d %b %Y') }}</span>
+          {% if e.recording_url %}<span class="pill">Recording</span>{% endif %}</li>{% endfor %}</ul></section>
+  {% endif %}
+  <p class="small muted">Times shown in {{ g.user.timezone if g.user else config.DEFAULT_TIMEZONE }}.</p>
+</div>
+{% endblock %}

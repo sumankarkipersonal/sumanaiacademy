@@ -1,0 +1,32 @@
+[project]
+name = "sumanai-academy"
+version = "1.0.0"
+description = "SumanAI Academy: live cohorts, self-paced courses and coaching (Flask + SQLite)."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+extend-exclude = ["instance", ".venv"]
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, bugbear, bandit-style security checks, pyupgrade, simplify, import order
+select = ["E", "F", "W", "B", "S", "UP", "SIM", "I"]
+ignore = [
+  "E501",   # long lines are wrapped by hand for readable SQL
+  "S608",   # SQL is built only from constant fragments; values always go through ? parameters
+  "S310",   # urlopen targets come from operator configuration (env vars), never user input
+  "UP017",  # timezone.utc is clearer than datetime.UTC for readers
+  "E741",   # 'l' for lessons in short comprehensions
+  "SIM102", "SIM105", "SIM300", "E731",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "S108", "B017"]
+"sumanai/config.py" = ["S105"]   # the 'dev-' default is refused in production by create_app
+"sumanai/seed.py" = ["S311"]
+"sumanai/zoom.py" = ["S105"]     # TOKEN_URL is a URL, not a password

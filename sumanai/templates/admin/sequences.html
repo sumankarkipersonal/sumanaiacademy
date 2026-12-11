@@ -1,0 +1,35 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack">
+  <h1>Email sequences</h1>
+  <p class="muted">Automatic emails sent a set number of days after someone subscribes to the newsletter, or after a student's first enrollment.
+    Sent by <code>run-jobs</code>. Write <code>{first_name}</code> to greet people by name.</p>
+  <div class="grid-2 even">
+    <div class="stack">
+      {% for aud, label in audiences.items() %}
+        <section><h2>{{ label }}</h2>
+          {% for st in steps if st.audience == aud %}
+            <div class="card"><p class="m-0"><span class="pill">Day {{ st.day_offset }}</span> <strong>{{ st.subject }}</strong>
+              {% if not st.is_active %}<span class="pill grey">paused</span>{% endif %}</p>
+              <p class="small muted" style="margin:.3rem 0 0">Sent to {{ st.sent }} · <a href="{{ url_for('growth.admin_sequences', step_id=st.id) }}">edit</a></p></div>
+          {% else %}<p class="small muted">No steps yet.</p>{% endfor %}
+        </section>
+      {% endfor %}
+    </div>
+    <form class="form card" method="post">{{ csrf() }}
+      <h2 class="m-0">{{ 'Edit step' if step else 'Add a step' }}</h2>
+      <div><label for="audience">Who</label><select id="audience" name="audience">
+        {% for aud, label in audiences.items() %}<option value="{{ aud }}" {{ 'selected' if step and step.audience == aud }}>{{ label }}</option>{% endfor %}</select></div>
+      <div><label for="day_offset">Send on day</label><input id="day_offset" type="number" name="day_offset" min="0" max="365" value="{{ step.day_offset if step else 1 }}" required></div>
+      <div><label for="seq-subject">Subject</label><input id="seq-subject" name="subject" maxlength="200" required value="{{ step.subject if step else '' }}"></div>
+      <div><label for="seq-body">Email (plain text)</label><textarea id="seq-body" name="body" required style="min-height:200px">{{ step.body if step else '' }}</textarea></div>
+      <label class="option"><input type="checkbox" name="is_active" value="1" {{ 'checked' if not step or step.is_active }}> Active</label>
+      <div class="actions m-0"><button class="btn btn-sm">Save step</button>
+        {% if step %}<a class="btn btn-ghost btn-sm" href="{{ url_for('growth.admin_sequences') }}">Cancel</a>{% endif %}</div>
+    </form>
+  </div>
+  {% if step %}<form method="post" action="{{ url_for('growth.admin_sequences', step_id=step.id) }}" data-confirm="Delete this step?">{{ csrf() }}
+    <input type="hidden" name="action" value="delete"><button class="btn btn-danger btn-sm">Delete this step</button></form>{% endif %}
+</div>
+{% endblock %}

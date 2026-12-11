@@ -1,6 +1,7 @@
 """Admin: lesson builder, quiz builder & results, assignment builder & grading,
 self-paced enrollments, and the instructor blog."""
 import json
+import re
 from pathlib import Path
 
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_from_directory, url_for
@@ -8,13 +9,12 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from .admin import _get_or_404, _int, slugify
 from .certificates import eligible_users
 from .db import execute, query, transaction
+from .emails import send_template
+from .enrollment import enrollment_refusal, find_enrollment, upsert_enrollment
 from .gamification import award_badges
-from .enrollment import find_enrollment, upsert_enrollment
-from .lms import (correct_answer_text, grade_quiz, progress_map, progress_of, question_options, render_markdown,
-                  video_embed_url)
-from .mailer import send_email
+from .lms import correct_answer_text, grade_quiz, progress_map, progress_of, question_options, render_markdown, video_embed_url
 from .notifications import notify
-from .security import admin_required
+from .security import admin_required, require_course_scope
 from .timeutil import local_input_to_utc_iso, utc_iso_to_local_input, utcnow_iso
 
 bp = Blueprint("admin_lms", __name__, url_prefix="/admin")
@@ -124,7 +124,7 @@ def quiz_manage(course_id=None, quiz_id=None):
         if not title:
             errors["title"] = "Title is required."
         if not 0 <= pass_percent <= 100:
-            errors["pass_percent"] = "Between 0 and 100."
+            errors["pass_percent"] = "Between 0 and 100."  # noqa: S105
         if attempts < 0:
             errors["max_attempts"] = "0 (unlimited) or more."
         if not errors:
@@ -143,7 +143,9 @@ def quiz_manage(course_id=None, quiz_id=None):
     questions = query("SELECT * FROM quiz_questions WHERE quiz_id = ? ORDER BY position, id", (quiz["id"],)) if quiz else []
     return render_template("admin/quiz_manage.html", quiz=quiz, course=course, form=form, errors=errors,
                            chapters=_course_chapters(course["id"]), questions=questions,
-                           options_of=question_options, answer_of=correct_answer_text)
+                           options_of=question_options, answer_of=correct_answer_text,
+                           lessons=query("SELECT l.id, l.title FROM lessons l JOIN chapters c ON c.id = l.chapter_id "
+                                         "WHERE c.course_id = ? ORDER BY c.position, c.id, l.position, l.id", (course["id"],)))
 
 
 @bp.post("/quizzes/<int:quiz_id>/questions")
@@ -164,10 +166,13 @@ def question_create(quiz_id):
         answer = str(idx)
     elif kind == "true_false":
         answer = "true" if f.get("correct_tf") == "true" else "false"
-    elif kind == "short_answer":
-        accepted = [a.strip() for a in f.get("accepted", "").replace("\n", "|").split("|") if a.strip()]
+    elif kind in {"short_answer", "fill_blank"}:
+        field_name = "accepted" if kind == "short_answer" else "accepted_blank"
+        accepted = [a.strip() for a in f.get(field_name, "").replace("\n", "|").split("|") if a.strip()]
         if not accepted:
             error = "Give at least one accepted answer."
+        if kind == "fill_blank" and not re.search(r"_{3,}", prompt):
+            error = "Mark the blank in the question with three underscores, e.g. “Python lists are ___ (mutable/immutable).”"
         answer = "|".join(accepted)
     else:
         error = "Choose a question type."
@@ -197,6 +202,10 @@ def question_delete(question_id):
 @admin_required
 def quiz_delete(quiz_id):
     quiz = _get_or_404("SELECT * FROM quizzes WHERE id = ?", (quiz_id,))
+    if query("SELECT 1 FROM quiz_attempts WHERE quiz_id = ?", (quiz_id,), one=True):
+        # Deleting would erase students' results and silently change certificate eligibility.
+        flash("Students have taken this quiz, so it can't be deleted. Unpublish it instead to hide it.", "warning")
+        return redirect(url_for("admin_lms.quiz_manage", quiz_id=quiz_id))
     execute("DELETE FROM quizzes WHERE id = ?", (quiz_id,))
     flash("Quiz deleted.", "info")
     return _back_to_course(quiz["course_id"], "assessments")
@@ -206,6 +215,7 @@ def quiz_delete(quiz_id):
 @admin_required
 def quiz_results(quiz_id):
     quiz = _get_or_404("SELECT q.*, c.title AS course_title FROM quizzes q JOIN courses c ON c.id = q.course_id WHERE q.id = ?", (quiz_id,))
+    require_course_scope(quiz["course_id"])
     attempts = query("SELECT a.*, u.first_name, u.last_name, u.email FROM quiz_attempts a JOIN users u ON u.id = a.user_id "
                      "WHERE a.quiz_id = ? ORDER BY a.created_at DESC", (quiz_id,))
     summary = query("SELECT COUNT(*) n, COUNT(DISTINCT user_id) students, AVG(score * 100.0 / max_score) avg_pct, "
@@ -239,7 +249,10 @@ def assignment_form(course_id=None, assignment_id=None):
         due_at = due_days = None
         if due_mode == "fixed":
             if f.get("due_at"):
-                due_at = local_input_to_utc_iso(f["due_at"])
+                try:
+                    due_at = local_input_to_utc_iso(f["due_at"])
+                except ValueError:
+                    errors["due_at"] = "Enter a valid date and time."
             else:
                 errors["due_at"] = "Pick a deadline."
         elif due_mode == "relative":
@@ -283,19 +296,18 @@ def assignment_form(course_id=None, assignment_id=None):
 @bp.get("/courses/<int:course_id>/submissions")
 @admin_required
 def submissions(course_id):
+    from .grading_tools import submission_filters
     course = _get_or_404("SELECT * FROM courses WHERE id = ?", (course_id,))
-    status = request.args.get("status", "pending")
-    sql = ("SELECT s.*, a.title AS assignment_title, a.max_points, u.first_name, u.last_name, u.email "
-           "FROM submissions s JOIN assignments a ON a.id = s.assignment_id JOIN users u ON u.id = s.user_id "
-           "WHERE a.course_id = ?")
-    if status == "pending":
-        sql += " AND s.grade IS NULL"
-    elif status == "graded":
-        sql += " AND s.grade IS NOT NULL"
-    elif status == "late":
-        sql += " AND s.is_late = 1"
-    rows = query(sql + " ORDER BY s.submitted_at", (course_id,))
-    return render_template("admin/submissions.html", course=course, rows=rows, status=status)
+    require_course_scope(course_id)
+    where, params, chosen = submission_filters(course_id, request.args)
+    rows = query("SELECT s.*, a.title AS assignment_title, a.max_points, u.first_name, u.last_name, u.email "
+                 "FROM submissions s JOIN assignments a ON a.id = s.assignment_id JOIN users u ON u.id = s.user_id "
+                 "WHERE " + where + " ORDER BY s.submitted_at", params)
+    assignments = query("SELECT id, title FROM assignments WHERE course_id = ? ORDER BY id", (course_id,))
+    cohorts = query("SELECT id, name FROM cohorts WHERE course_id = ? ORDER BY start_date DESC", (course_id,))
+    return render_template("admin/submissions.html", course=course, rows=rows, status=chosen["status"], chosen=chosen,
+                           assignments=assignments, cohorts=cohorts,
+                           filter_args={k: v for k, v in request.args.items() if v})
 
 
 @bp.route("/submissions/<int:submission_id>", methods=["GET", "POST"])
@@ -305,11 +317,22 @@ def grade_submission(submission_id):
                       "u.first_name, u.last_name, u.email, c.slug FROM submissions s "
                       "JOIN assignments a ON a.id = s.assignment_id JOIN users u ON u.id = s.user_id "
                       "JOIN courses c ON c.id = a.course_id WHERE s.id = ?", (submission_id,))
+    require_course_scope(sub["course_id"])
+    from .grading_tools import rubric_for, save_feedback_file, save_rubric_scores
+    criteria = rubric_for(sub["assignment_id"])
     error = None
     if request.method == "POST":
         grade = _int(request.form.get("grade"), -1)
         feedback = request.form.get("feedback", "").strip()
-        if not 0 <= grade <= sub["max_points"]:
+        rubric_total, error = save_rubric_scores(submission_id, sub["assignment_id"], request.form)
+        if rubric_total is not None:
+            grade = min(rubric_total, sub["max_points"])
+        upload = request.files.get("feedback_file")
+        if not error and upload and upload.filename:
+            error = save_feedback_file(sub, upload)
+        if error:
+            pass
+        elif not 0 <= grade <= sub["max_points"]:
             error = f"Grade must be between 0 and {sub['max_points']}."
         else:
             first_time = sub["grade"] is None
@@ -319,19 +342,23 @@ def grade_submission(submission_id):
                    f"You scored {grade}/{sub['max_points']}." + (" Feedback is on your Grades page." if feedback else ""),
                    url_for("learn.grades", slug=sub["slug"]))
             if request.form.get("notify"):
-                send_email(sub["email"], f"{'Graded' if first_time else 'Grade updated'}: {sub['assignment_title']}",
-                           f"Hi {sub['first_name']},\n\nYour submission for \"{sub['assignment_title']}\" has been graded: "
-                           f"{grade}/{sub['max_points']}.\n\nSee your feedback under Grades: "
-                           f"{url_for('learn.grades', slug=sub['slug'], _external=True)}\n\nSuman")
+                send_template(sub["email"], "grade", first_name=sub["first_name"],
+                              verb="Graded" if first_time else "Grade updated", assignment=sub["assignment_title"],
+                              grade=grade, max_points=sub["max_points"],
+                              link=url_for("learn.grades", slug=sub["slug"], _external=True))
             flash("Grade saved.", "success")
             return redirect(url_for("admin_lms.submissions", course_id=sub["course_id"]))
-    return render_template("admin/grade_submission.html", sub=sub, error=error)
+    scores = {r["criterion_id"]: r["points"] for r in query("SELECT * FROM rubric_scores WHERE submission_id = ?",
+                                                             (submission_id,))}
+    return render_template("admin/grade_submission.html", sub=sub, error=error, criteria=criteria, scores=scores)
 
 
 @bp.get("/submissions/<int:submission_id>/download")
 @admin_required
 def submission_download(submission_id):
-    sub = _get_or_404("SELECT * FROM submissions WHERE id = ?", (submission_id,))
+    sub = _get_or_404("SELECT s.*, a.course_id FROM submissions s JOIN assignments a ON a.id = s.assignment_id WHERE s.id = ?",
+                      (submission_id,))
+    require_course_scope(sub["course_id"])
     return send_from_directory(Path(current_app.config["UPLOAD_FOLDER"]) / "submissions", sub["stored_name"],
                                as_attachment=True, download_name=sub["original_name"])
 
@@ -342,11 +369,14 @@ def submission_download(submission_id):
 @admin_required
 def course_enrollment_add(course_id):
     course = _get_or_404("SELECT * FROM courses WHERE id = ?", (course_id,))
+    require_course_scope(course_id)
     if course["course_type"] != "self_paced":
         abort(400)
     user = query("SELECT * FROM users WHERE email = ?", (request.form.get("email", "").strip().lower(),), one=True)
     if user is None:
         flash("No account with that email. Ask the student to register first.", "error")
+    elif problem := enrollment_refusal(user):
+        flash(problem, "error")
     else:
         existing = find_enrollment(user["id"], course_id, None)
         if existing and existing["status"] == "active":
@@ -362,6 +392,7 @@ def course_enrollment_add(course_id):
 @admin_required
 def course_students(course_id):
     course = _get_or_404("SELECT * FROM courses WHERE id = ?", (course_id,))
+    require_course_scope(course_id)
     rows = query("SELECT e.*, u.first_name, u.last_name, u.email, ch.name AS cohort_name FROM enrollments e "
                  "JOIN users u ON u.id = e.user_id LEFT JOIN cohorts ch ON ch.id = e.cohort_id "
                  "WHERE e.course_id = ? ORDER BY e.status, e.created_at", (course_id,))

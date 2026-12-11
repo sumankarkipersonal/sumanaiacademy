@@ -21,7 +21,7 @@
       {{ field("enrollment_deadline", "Enrollment deadline (optional, " ~ config.DEFAULT_TIMEZONE ~ ")", form, errors, type="datetime-local", required=false) }}
       <div><label for="status">Enrollment status</label>
         <select id="status" name="status">
-          {% for v, l in [('open', 'Open for enrollment'), ('closed', 'Closed'), ('draft', 'Draft (hidden)')] %}
+          {% for v, l in [('open', 'Open for enrollment'), ('waitlist', 'Waitlist only (enrollment paused)'), ('closed', 'Closed'), ('draft', 'Draft (hidden)')] %}
             <option value="{{ v }}" {{ 'selected' if form.get('status', 'open') == v }}>{{ l }}</option>{% endfor %}
         </select></div>
     </div>
@@ -30,12 +30,12 @@
         {% if template_text %}
           <label><input type="checkbox" name="generate" value="1" {{ 'checked' if form.get('generate') }}>
             Generate the live class schedule from the course template</label>
-          <p class="small muted" style="margin:0">{{ template_text }}, starting on the start date. Leave End date blank to fill it in automatically.</p>
+          <p class="small muted m-0">{{ template_text }}, starting on the start date. Leave End date blank to fill it in automatically.</p>
           <label><input type="checkbox" name="create_zoom" value="1" {{ 'checked' if form.get('create_zoom') }} {{ 'disabled' if not zoom_ready }}>
             Create Zoom meetings for every session</label>
-          {% if not zoom_ready %}<p class="small muted" style="margin:0">Zoom isn't connected. Set the ZOOM_* settings to enable this, or paste links per session.</p>{% endif %}
+          {% if not zoom_ready %}<p class="small muted m-0">Zoom isn't connected. Set the ZOOM_* settings to enable this, or paste links per session.</p>{% endif %}
         {% else %}
-          <p class="small muted" style="margin:0">Tip: set class days on the <a href="{{ url_for('admin.course_form', course_id=course.id) }}">course template</a> to generate schedules automatically.</p>
+          <p class="small muted m-0">Tip: set class days on the <a href="{{ url_for('admin.course_form', course_id=course.id) }}">course template</a> to generate schedules automatically.</p>
         {% endif %}
       </div>
     {% endif %}

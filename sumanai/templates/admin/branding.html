@@ -1,0 +1,72 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf, brand_logo %}
+{% block title %}Logo & branding · Admin · {{ config.SITE_NAME }}{% endblock %}
+{% block admin %}
+<div class="stack" style="width:min(820px,100%)">
+  <div class="page-head m-0">
+    <div>
+      <h1>Logo &amp; branding</h1>
+      <p class="muted">Upload the logo you designed. It replaces the built-in logo everywhere on the site at once.
+        Site name and tagline are in <a href="{{ url_for('site.admin_settings') }}">Site settings</a>.</p>
+    </div>
+  </div>
+
+  <section class="card stack" id="logo" aria-labelledby="logo-h">
+    <div>
+      <h2 id="logo-h" class="m-0">Website logo</h2>
+      <p class="small muted m-0">Shown in the site header and footer, the admin bar, certificates and the offline page.</p>
+    </div>
+    <p class="m-0">{% if logo %}<span class="pill green">Your logo</span> You're using the logo you uploaded.
+      {% else %}<span class="pill grey">Built-in</span> You're using the built-in SumanAI Academy logo.{% endif %}</p>
+    <div class="brand-stages">
+      <figure class="m-0"><div class="brand-stage">{{ brand_logo(logo, config.SITE_NAME) }}</div>
+        <figcaption class="small muted">Website header and footer</figcaption></figure>
+      <figure class="m-0"><div class="brand-stage brand-stage-dark"><span class="admin-brand"><span class="brand-chip">{{ brand_logo(logo, config.SITE_NAME) }}</span> <small>Admin</small></span></div>
+        <figcaption class="small muted">Admin bar</figcaption></figure>
+    </div>
+
+    <form class="stack" method="post" enctype="multipart/form-data" action="{{ url_for('site.admin_branding_upload', kind='logo') }}">{{ csrf() }}
+      <div><label for="logo-file">{{ 'Replace the logo' if logo else 'Upload your logo' }}</label>
+        <input id="logo-file" type="file" name="logo" required accept="image/svg+xml,image/png,image/jpeg,image/webp"
+               data-image-preview="logo-preview" data-preview-class="brand-stage" data-preview-label="Preview of your new logo"
+               data-type-message="Please choose an SVG, PNG, JPG or WebP image." data-max-mb="2" aria-describedby="logo-help logo-error">
+        <p id="logo-help" class="small muted m-0">SVG, or PNG with a transparent background, works best. A wide logo (about 3:1, for example
+          300 × 100 px or larger) fits the header, where it's shown 40 px tall. Up to 2 MB.</p>
+        <p id="logo-error" class="field-error" role="alert" hidden></p></div>
+      <div id="logo-preview" class="stack" aria-live="polite"><p class="small muted m-0">Your new logo will preview here before you save.</p></div>
+      <div class="actions m-0"><button class="btn">{{ 'Save new logo' if logo else 'Upload logo' }}</button></div>
+    </form>
+    {% if logo %}<form class="m-0" method="post" action="{{ url_for('site.admin_branding_remove', kind='logo') }}"
+        data-confirm="Remove your logo? The built-in SumanAI Academy logo will be shown instead.">{{ csrf() }}
+      <button class="link-btn small">Remove my logo and use the built-in one</button></form>{% endif %}
+  </section>
+
+  <section class="card stack" id="favicon" aria-labelledby="favicon-h">
+    <div>
+      <h2 id="favicon-h" class="m-0">Browser icon</h2>
+      <p class="small muted m-0">The small square icon in browser tabs and bookmarks (the "favicon").</p>
+    </div>
+    <p class="m-0">{% if favicon %}<span class="pill green">Your icon</span> You're using the icon you uploaded.
+      {% else %}<span class="pill grey">Built-in</span> You're using the built-in icon.{% endif %}</p>
+    {% set icon = favicon or url_for('static', filename='favicon.svg') %}
+    <div class="favicon-sizes" role="img" aria-label="Current browser icon at 16, 32 and 64 pixels">
+      <img src="{{ icon }}" alt="" width="16" height="16"><img src="{{ icon }}" alt="" width="32" height="32"><img src="{{ icon }}" alt="" width="64" height="64">
+    </div>
+    <form class="stack" method="post" enctype="multipart/form-data" action="{{ url_for('site.admin_branding_upload', kind='favicon') }}">{{ csrf() }}
+      <div><label for="favicon-file">{{ 'Replace the icon' if favicon else 'Upload your icon' }}</label>
+        <input id="favicon-file" type="file" name="favicon" required accept="image/svg+xml,image/png,image/x-icon,image/vnd.microsoft.icon"
+               data-image-preview="favicon-preview" data-preview-class="brand-stage brand-stage-icon" data-preview-label="Preview of your new icon"
+               data-type-message="Please choose an SVG, PNG or ICO file." data-max-mb="1" aria-describedby="favicon-help favicon-error">
+        <p id="favicon-help" class="small muted m-0">Square, at least 64 × 64 px: SVG, PNG or ICO, up to 1 MB. The icon used when the
+          site is installed on a phone's home screen is a fixed file and isn't changed here.</p>
+        <p id="favicon-error" class="field-error" role="alert" hidden></p></div>
+      <div id="favicon-preview" class="stack" aria-live="polite"><p class="small muted m-0">Your new icon will preview here before you save.</p></div>
+      <div class="actions m-0"><button class="btn">{{ 'Save new icon' if favicon else 'Upload icon' }}</button></div>
+    </form>
+    {% if favicon %}<form class="m-0" method="post" action="{{ url_for('site.admin_branding_remove', kind='favicon') }}"
+        data-confirm="Remove your browser icon? The built-in icon will be shown instead.">{{ csrf() }}
+      <button class="link-btn small">Remove my icon and use the built-in one</button></form>{% endif %}
+    <p class="small muted m-0">Browsers keep icons for a while, so a new one can take a refresh (or a few minutes) to appear in the tab.</p>
+  </section>
+</div>
+{% endblock %}

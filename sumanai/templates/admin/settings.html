@@ -4,7 +4,7 @@
 <div class="stack">
   <h1>Settings</h1>
   <form class="form card" method="post" style="max-width: 640px">{{ csrf() }}
-    <h2 style="margin:0">Community</h2>
+    <h2 class="m-0">Community</h2>
     {% for key, label in labels.items() %}
       <label class="option"><input type="checkbox" name="{{ key }}" value="1" {{ 'checked' if values[key] }}> {{ label }}</label>
     {% endfor %}

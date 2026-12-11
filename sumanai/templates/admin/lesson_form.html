@@ -1,5 +1,5 @@
 {% extends "admin/_layout.html" %}
-{% from "_macros.html" import csrf, field %}
+{% from "_macros.html" import image_upload, csrf, field %}
 {% block admin %}
 <div class="stack">
   <p class="small"><a href="{{ url_for('admin.course_manage', course_id=lesson.course_id) }}#curriculum">← Back to course</a> · {{ lesson.chapter_title }}</p>
@@ -14,13 +14,14 @@
         {{ field("duration_minutes", "Length (minutes)", form, errors, type="number", required=false, attrs='min="0"') }}
         <div style="align-self:end"><label><input type="checkbox" name="is_preview" value="1" {{ 'checked' if form.get('is_preview') }}> Free preview (visible before enrolling)</label></div>
       </div>
-      <div class="actions" style="margin:0">
+      <div class="actions m-0">
         <button class="btn" name="action" value="save">Save &amp; preview</button>
         <button class="btn btn-outline" name="action" value="save_close">Save &amp; close</button>
       </div>
     </form>
+    {{ image_upload(url_for('content_tools.editor_image'), 'body') }}
     <div class="card stack">
-      <p class="small muted" style="margin:0">Preview (last saved)</p>
+      <p class="small muted m-0">Preview (last saved)</p>
       {% if embed %}<div class="video"><iframe src="{{ embed }}" title="Video preview" loading="lazy"></iframe></div>{% endif %}
       <div class="prose">{{ preview }}</div>
     </div>

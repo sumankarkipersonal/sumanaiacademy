@@ -1,8 +1,7 @@
-{% extends "base.html" %}
+{% extends "student/_layout.html" %}
 {% from "_macros.html" import csrf %}
 {% block title %}Affiliate dashboard · {{ config.SITE_NAME }}{% endblock %}
-{% block content %}
-<div class="container stack">
+{% block account %}
   <h1>Affiliate dashboard</h1>
   {% if aff.status == 'pending' %}
     <div class="flash info">Thanks for applying! Your application is being reviewed. You'll get a notification when it's approved.</div>
@@ -48,5 +47,4 @@
     <input id="payout_details" name="payout_details" value="{{ aff.payout_details }}" placeholder="e.g. PayPal: you@example.com">
     <div><button class="btn btn-ghost btn-sm">Save payout details</button></div>
   </form>
-</div>
 {% endblock %}

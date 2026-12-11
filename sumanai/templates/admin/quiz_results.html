@@ -1,7 +1,7 @@
 {% extends "admin/_layout.html" %}
 {% block admin %}
 <div class="stack">
-  <p class="small"><a href="{{ url_for('admin_lms.quiz_manage', quiz_id=quiz.id) }}">← {{ quiz.title }}</a></p>
+  <p class="small">{% if can('content') %}<a href="{{ url_for('admin_lms.quiz_manage', quiz_id=quiz.id) }}">← {{ quiz.title }}</a>{% else %}<a href="{{ url_for('admin.index') }}">← Dashboard</a>{% endif %}</p>
   <h1>Results: {{ quiz.title }}</h1>
   <div class="stats">
     <div class="card stat"><div class="small muted">Attempts</div><div class="n">{{ summary.n }}</div></div>
@@ -25,7 +25,8 @@
     <thead><tr><th>Student</th><th>When</th><th>Score</th><th>Result</th></tr></thead>
     <tbody>{% for a in attempts %}
       <tr><td>{{ a.first_name }} {{ a.last_name }} <span class="small muted">{{ a.email }}</span></td>
-        <td>{{ a.created_at|localtime('%d %b %Y %H:%M') }}</td><td>{{ a.score }}/{{ a.max_score }}</td>
+        <td><a href="{{ url_for('grading_tools.attempt_detail', attempt_id=a.id) }}">{{ a.created_at|localtime('%d %b %Y %H:%M') }}</a></td>
+        <td>{{ a.score }}/{{ a.max_score }}{% if a.auto_score is not none %} <span class="pill grey" title="Auto score {{ a.auto_score }}">adjusted</span>{% endif %}{% if a.timed_out %} <span class="pill amber">timed out</span>{% endif %}</td>
         <td><span class="pill {{ 'green' if a.passed else 'amber' }}">{{ 'Passed' if a.passed else 'Not passed' }}</span></td></tr>
     {% else %}<tr><td colspan="4" class="muted">No attempts yet.</td></tr>{% endfor %}</tbody>
   </table></div>

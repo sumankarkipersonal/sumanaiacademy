@@ -1,0 +1,49 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block admin %}
+<div class="stack" style="width:min(760px,100%)">
+  <p class="small"><a href="{{ url_for('admin.course_manage', course_id=lesson.course_id) }}#curriculum">← Curriculum</a> ·
+    <a href="{{ url_for('admin_lms.lesson_edit', lesson_id=lesson.id) }}">Edit lesson text</a></p>
+  <h1>{{ lesson.title }}</h1>
+  <p class="muted">{{ lesson.chapter_title }}</p>
+
+  <section class="card stack" id="video">
+    <h2 class="m-0">Self-hosted video</h2>
+    <p class="small muted m-0">Upload an MP4/WebM (up to {{ video_max }} MB). It streams only to students with access and replaces any YouTube/Vimeo/Wistia link.
+      For big courses a video host (Vimeo, Wistia) is cheaper and faster.</p>
+    {% if lesson.video_file %}
+      <video controls preload="metadata" style="max-width:100%" src="{{ url_for('learn.video', slug=lesson.slug, lesson_id=lesson.id) }}"></video>
+      <form method="post" data-confirm="Remove the uploaded video from this lesson? The file is deleted.">{{ csrf() }}<input type="hidden" name="action" value="remove_video">
+        <p class="small m-0">A video is uploaded. <button class="link-btn">Remove it</button></p></form>
+    {% endif %}
+    <form class="form" method="post" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="action" value="video">
+      <input type="file" name="video" accept="video/mp4,video/webm" required aria-label="Video file">
+      <div><button class="btn btn-sm">{{ 'Replace video' if lesson.video_file else 'Upload video' }}</button></div></form>
+  </section>
+
+  <section class="card stack" id="resources">
+    <h2 class="m-0">Downloadable resources</h2>
+    {% if resources %}<ul>{% for r in resources %}
+      <li>{{ r.title }} <span class="small muted">{{ r.original_name }}</span>
+        <form class="inline" method="post" action="{{ url_for('content_tools.resource_delete', resource_id=r.id) }}" data-confirm="Remove this resource?">{{ csrf() }}<button class="link-btn small">remove</button></form></li>
+    {% endfor %}</ul>{% else %}<p class="small muted m-0">None yet.</p>{% endif %}
+    <form class="form" method="post" enctype="multipart/form-data">{{ csrf() }}<input type="hidden" name="action" value="resource">
+      <div class="row"><div><label for="res-title">Title (optional)</label><input id="res-title" name="title" placeholder="Starter notebook"></div>
+        <div><label for="res-file">File</label><input id="res-file" type="file" name="file" required></div></div>
+      <div><button class="btn btn-sm">Add resource</button></div></form>
+  </section>
+
+  <section class="card stack" id="release">
+    <h2 class="m-0">Release schedule</h2>
+    <form class="form" method="post">{{ csrf() }}<input type="hidden" name="action" value="release">
+      {% set mode = 'days' if lesson.release_days else ('date' if lesson.release_at else 'now') %}
+      <label class="option"><input type="radio" name="release_mode" value="now" {{ 'checked' if mode == 'now' }}> Same as its chapter</label>
+      <label class="option"><input type="radio" name="release_mode" value="days" {{ 'checked' if mode == 'days' }}> Unlock
+        <input type="number" name="release_days" min="0" max="730" value="{{ lesson.release_days or 7 }}" style="width:6rem" aria-label="Days"> days after the student enrolls</label>
+      <label class="option"><input type="radio" name="release_mode" value="date" {{ 'checked' if mode == 'date' }}> Unlock on
+        <input type="datetime-local" name="release_at" value="{{ release_at_local }}" aria-label="Unlock date"> ({{ config.DEFAULT_TIMEZONE }})</label>
+      <p class="small muted m-0">If the chapter also has a schedule, the later of the two applies. Staff always see everything.</p>
+      <div><button class="btn btn-sm">Save schedule</button></div></form>
+  </section>
+</div>
+{% endblock %}

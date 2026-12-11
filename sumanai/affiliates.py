@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 
-from .db import execute, query, transaction
+from .db import execute, query, sql_int, transaction
 from .notifications import admin_ids, notify, path_for
 from .security import admin_required, login_required
 from .timeutil import utcnow, utcnow_iso
@@ -181,7 +181,7 @@ def admin_detail(aff_id):
                        "Thanks for applying. We're not able to approve your application right now.", "")
             flash(f"Affiliate {new}.", "success")
         elif action == "rate":
-            pct = request.form.get("commission_percent", type=int)
+            pct = request.form.get("commission_percent", type=sql_int)
             if pct is None or not 0 <= pct <= 90:
                 flash("Commission must be between 0 and 90%.", "error")
             else:
